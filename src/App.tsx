@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { About } from "./components/About";
+import { BoscographyShowcase } from "./components/BoscographyShowcase";
 import { Contact } from "./components/Contact";
 import { Hero } from "./components/Hero";
 import { PageTransition } from "./components/PageTransition";
@@ -209,6 +210,7 @@ export default function App() {
       <main>
         <About />
         <Projects />
+        <BoscographyShowcase />
         <Services />
         <Workflow />
         <Contact />

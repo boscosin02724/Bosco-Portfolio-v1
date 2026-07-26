@@ -103,6 +103,10 @@ export function NavDropdowns({ sectionPrefix = "" }: NavDropdownsProps) {
         </div>
       </div>
 
+      <a className="hero-nav-link hero-desktop-link" href={`${sectionPrefix}#photography`}>
+        Photography
+      </a>
+
       <a className="hero-nav-link hero-desktop-link" href={`${sectionPrefix}#about`}>
         About
       </a>
@@ -205,6 +209,10 @@ export function MobileNavPanel({ id, isOpen, sectionPrefix = "", onDetailChange,
             </div>
           </div>
         ) : null}
+
+        <a href={`${sectionPrefix}#photography`} onClick={handleNavigate}>
+          Photography
+        </a>
 
         <a href={`${sectionPrefix}#about`} onClick={handleNavigate}>
           About
