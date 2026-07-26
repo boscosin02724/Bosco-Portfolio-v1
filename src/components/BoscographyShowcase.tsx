@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { ArrowUpRight } from "lucide-react";
 
 const archiveUrl = "https://bc813323.boscography.pages.dev/";
@@ -36,6 +37,28 @@ const archivePhotographs = [
 ] as const;
 
 export function BoscographyShowcase() {
+  useEffect(() => {
+    const warmedImages: HTMLImageElement[] = [];
+    const warmArchiveImages = () => {
+      archivePhotographs.forEach((photograph) => {
+        const image = new Image();
+        image.decoding = "async";
+        image.fetchPriority = "low";
+        image.src = photograph.src;
+        void image.decode().catch(() => undefined);
+        warmedImages.push(image);
+      });
+    };
+
+    const timer = window.setTimeout(warmArchiveImages, 500);
+    return () => {
+      window.clearTimeout(timer);
+      warmedImages.forEach((image) => {
+        image.removeAttribute("src");
+      });
+    };
+  }, []);
+
   return (
     <section id="photography" className="boscography-showcase" aria-labelledby="photography-title">
       <a
@@ -44,7 +67,6 @@ export function BoscographyShowcase() {
         target="_blank"
         rel="noreferrer"
         aria-label="Enter the Photography archive"
-        data-reveal
       >
         <div className="boscography-canvas">
           <div className="boscography-grid" aria-hidden="true" />

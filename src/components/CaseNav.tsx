@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { X } from "lucide-react";
 import { MobileNavPanel, NavDropdowns } from "./NavDropdowns";
 import { useNavContrast } from "./useNavContrast";
 
@@ -22,6 +23,7 @@ export function CaseNav() {
         <button
           className="hero-menu-toggle"
           type="button"
+          aria-label={isMobileNavOpen ? "Close menu" : "Open menu"}
           aria-expanded={isMobileNavOpen}
           aria-controls="case-mobile-nav-links"
           onClick={() =>
@@ -31,7 +33,7 @@ export function CaseNav() {
             })
           }
         >
-          {isMobileNavOpen ? "X" : "Menu"}
+          {isMobileNavOpen ? <X className="hero-menu-close-icon" size={17} strokeWidth={1.8} /> : "Menu"}
         </button>
         <NavDropdowns sectionPrefix="/" />
         <MobileNavPanel

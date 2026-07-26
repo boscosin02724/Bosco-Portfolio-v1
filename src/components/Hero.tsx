@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, X } from "lucide-react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { MobileNavPanel, NavDropdowns } from "./NavDropdowns";
@@ -130,6 +130,7 @@ export function Hero() {
         <button
           className="hero-menu-toggle"
           type="button"
+          aria-label={isMobileNavOpen ? "Close menu" : "Open menu"}
           aria-expanded={isMobileNavOpen}
           aria-controls="hero-mobile-nav-links"
           onClick={() =>
@@ -139,7 +140,7 @@ export function Hero() {
             })
           }
         >
-          {isMobileNavOpen ? "X" : "Menu"}
+          {isMobileNavOpen ? <X className="hero-menu-close-icon" size={17} strokeWidth={1.8} /> : "Menu"}
         </button>
         <NavDropdowns />
         <MobileNavPanel

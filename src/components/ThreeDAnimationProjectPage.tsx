@@ -20,15 +20,26 @@ export function ThreeDAnimationProjectPage() {
   const [isTrackPaused, setIsTrackPaused] = useState(false);
   const [hoveredProject, setHoveredProject] = useState<AnimationProject | null>(null);
   const [hoveredCardPosition, setHoveredCardPosition] = useState<number | null>(null);
+  const [isCompactLayout, setIsCompactLayout] = useState(() =>
+    window.matchMedia("(max-width: 820px)").matches,
+  );
   const fanGroupRef = useRef<HTMLDivElement | null>(null);
   const fanGroupWidth = useRef(0);
   const fanPosition = useRef(0);
   const wheelVelocity = useRef(0);
   const hasPositionedTrack = useRef(false);
   const modalScrollRef = useRef<HTMLDivElement | null>(null);
-  const modalTouchY = useRef<number | null>(null);
   const trackX = useMotionValue(0);
   const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(max-width: 820px)");
+    const updateLayout = () => setIsCompactLayout(mediaQuery.matches);
+
+    updateLayout();
+    mediaQuery.addEventListener("change", updateLayout);
+    return () => mediaQuery.removeEventListener("change", updateLayout);
+  }, []);
 
   useEffect(() => {
     if (!activeProject) return;
@@ -113,22 +124,11 @@ export function ThreeDAnimationProjectPage() {
     scroller.scrollTop += event.deltaY;
   };
 
-  const handleModalTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
-    modalTouchY.current = event.touches[0]?.clientY ?? null;
-  };
-
-  const handleModalTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
-    const scroller = modalScrollRef.current;
-    const currentY = event.touches[0]?.clientY;
-    if (!scroller || currentY === undefined || modalTouchY.current === null) return;
-
-    const distance = modalTouchY.current - currentY;
-    if (distance !== 0) {
-      event.preventDefault();
-      event.stopPropagation();
-      scroller.scrollTop += distance;
-      modalTouchY.current = currentY;
-    }
+  const openProject = (project: AnimationProject) => {
+    setHoveredProject(null);
+    setHoveredCardPosition(null);
+    setIsTrackPaused(false);
+    setActiveProject(project);
   };
 
   return (
@@ -211,35 +211,39 @@ export function ThreeDAnimationProjectPage() {
                           } as React.CSSProperties
                         }
                         tabIndex={groupIndex === 0 ? 0 : -1}
-                        onPointerEnter={() => {
+                        onPointerEnter={(event) => {
+                          if (isCompactLayout || event.pointerType !== "mouse") return;
                           setIsTrackPaused(true);
                           setHoveredProject(project);
                           setHoveredCardPosition(cardPosition);
                         }}
-                        onPointerLeave={() => {
+                        onPointerLeave={(event) => {
+                          if (isCompactLayout || event.pointerType !== "mouse") return;
                           setIsTrackPaused(false);
                           setHoveredProject(null);
                           setHoveredCardPosition(null);
                         }}
                         onFocus={() => {
+                          if (isCompactLayout) return;
                           setIsTrackPaused(true);
                           setHoveredProject(project);
                           setHoveredCardPosition(cardPosition);
                         }}
                         onBlur={() => {
+                          if (isCompactLayout) return;
                           setIsTrackPaused(false);
                           setHoveredProject(null);
                           setHoveredCardPosition(null);
                         }}
-                        onClick={() => setActiveProject(project)}
+                        onClick={() => openProject(project)}
                         aria-label={`Open ${project.title} project details`}
                       >
                         <span className="animation-fan-float">
                           <motion.span
                             className="animation-fan-reactive"
                             animate={
-                              shouldReduceMotion
-                                ? undefined
+                              shouldReduceMotion || isCompactLayout
+                                ? { x: 0, y: 0, scale: 1 }
                                 : {
                                     x: reactiveX,
                                     y: isHoveredCard ? -10 : isImmediateNeighbor ? 8 : 0,
@@ -293,11 +297,6 @@ export function ThreeDAnimationProjectPage() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.3 }}
             onWheel={handleModalWheel}
-            onTouchStart={handleModalTouchStart}
-            onTouchMove={handleModalTouchMove}
-            onTouchEnd={() => {
-              modalTouchY.current = null;
-            }}
             onClick={() => setActiveProject(null)}
           >
             <button
@@ -314,10 +313,13 @@ export function ThreeDAnimationProjectPage() {
               role="dialog"
               aria-modal="true"
               aria-labelledby="animation-modal-title"
-              initial={{ opacity: 0, scale: 0.99 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.995 }}
-              transition={{ duration: 0.44, ease: [0.16, 1, 0.3, 1] }}
+              initial={isCompactLayout ? { opacity: 0, y: 28 } : { opacity: 0, scale: 0.99 }}
+              animate={isCompactLayout ? { opacity: 1, y: 0 } : { opacity: 1, scale: 1 }}
+              exit={isCompactLayout ? { opacity: 0, y: 16 } : { opacity: 0, scale: 0.995 }}
+              transition={{
+                duration: isCompactLayout ? 0.32 : 0.44,
+                ease: [0.16, 1, 0.3, 1],
+              }}
               onClick={(event) => event.stopPropagation()}
             >
               <div className="animation-modal-scroll">
