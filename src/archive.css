@@ -170,23 +170,24 @@ body:has(.vertical-home){overflow-x:clip}
 }
 
 
-.vertical-index { --cover: min(31.25vw,64vh); --edge: 1.5vw; background: #efefee; }
+.vertical-index { --cover: var(--card-size); --edge: 1.5vw; background: #efefee; }
 .vertical-scroll { position: absolute; inset: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; overflow-anchor: none; }
 .vertical-stage { position: sticky; top: 0; height: 100%; overflow: hidden; pointer-events: none; }
 .vertical-stage a { position: absolute; left: calc((100% - var(--cover))/2); aspect-ratio: 4/3; overflow: hidden; pointer-events: auto; background: #ddd; }
 .vertical-stage :is(img,video) { width: 100%; height: 100%; object-fit: cover; }
 .vertical-index :is(.index-title,.index-meta,.archive-foot) { font: 500 clamp(10px,.94vw,16px)/1.35 ui-monospace,Menlo,monospace; letter-spacing: -.025em; text-transform: uppercase; }
-.index-meta,.index-title { position: absolute; top: 50%; transform: translateY(-50%); width: calc((100% - var(--cover))/2 - 3.4vw); pointer-events: none; }
+.index-meta,.index-title { position: absolute; top: 50%; transform: translateY(-50%); width: calc((100% - var(--cover))/2 - 3.4vw); pointer-events: none; overflow-wrap:anywhere; text-wrap:balance; }
 .index-meta { right: calc(50% + var(--cover)/2 + 1.7vw); text-align: right; }
 .index-title { left: calc(50% + var(--cover)/2 + 1.7vw); }
 .vertical-index :is(.index-meta,.index-title) span { display: block; margin-bottom: .5em; opacity: .55; }
 .portfolio-stage[data-expanded=true] .vertical-index { visibility: hidden; }
-@media(max-width:700px){
- .vertical-index { --cover: min(65vw,64vh); --edge: 4vw; }
- .index-title,.index-meta { width: var(--cover); left: calc((100% - var(--cover))/2); right: auto; transform: none; text-align: right; padding-left: calc(var(--cover)*.25); }
- .index-title { top: calc(50% + var(--cover)*.375 + 12px); }
- .index-meta { top: auto; bottom: calc(50% + var(--cover)*.375 + 12px); }
+[data-compact="true"] .vertical-index { --edge: 4vw; }
+[data-compact="true"] :is(.index-title,.index-meta) {
+  width: var(--cover); left: calc((100% - var(--cover))/2); right: auto;
+  transform: none; text-align: right; padding-left: calc(var(--cover)*.29);
 }
+[data-compact="true"] .index-title { top: calc(50% + var(--cover)*.375 + 12px); }
+[data-compact="true"] .index-meta { top: auto; bottom: calc(50% + var(--cover)*.375 + 12px); }
 
 .vertical-stage a[href$="/buccellati-hj-vip-dinner"] img { filter: grayscale(1); }
 

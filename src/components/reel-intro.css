@@ -113,11 +113,25 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {
   background-color:var(--archive-edge,#090909);
 }
 @media (pointer:coarse), (max-width:760px) {
+  /* Keep the sticky scroll track and media at full height. Only controls
+     and the clipped card stage follow the space between the toolbars. */
+  .vertical-scroll.portfolio-scroll {
+    height:100%;
+    height:100lvh;
+    bottom:auto;
+    -webkit-text-size-adjust:100%;
+  }
+  .portfolio-viewport > :is(.reel-intro,.archive-home.vertical-index) {
+    bottom:auto;
+    height:100%;
+    height:100dvh;
+    overflow:visible;
+  }
   .portfolio-scroll .reel-intro {padding-bottom:env(safe-area-inset-bottom,0px)}
   .portfolio-scroll .reel-intro > video,
   .portfolio-scroll .reel-intro::after,
   .portfolio-scroll .project-atmosphere {
-    position:fixed;
+    position:absolute;
     inset:0 0 auto;
     width:100%;
     height:100%;

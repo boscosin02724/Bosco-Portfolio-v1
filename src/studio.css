@@ -195,7 +195,7 @@
     mask-image:linear-gradient(to bottom,transparent 12px,#000 72px,#000 calc(100% - 88px),transparent calc(100% - 50px));
   }
   .archive-home.vertical-index :is(.index-title,.index-meta,.archive-foot) {font-size:11px}
-  .vertical-index .index-title,.vertical-index .index-meta {padding-left:calc(var(--cover)*.29)}
+
   .portfolio-stage:has(.project-strip[data-top=false]) .detail-layer .folio-nav {
     background:rgba(255,255,255,.97);color:#111
   }
@@ -214,4 +214,13 @@
 }
 @media (max-height:480px) and (orientation:landscape) {
   .detail-layer .case-back-link {top:52px}
+}
+
+.folio-icon {
+  display:inline-block;
+  width:1em;
+  height:1em;
+  flex:none;
+  vertical-align:-.13em;
+  stroke-width:1.65;
 }

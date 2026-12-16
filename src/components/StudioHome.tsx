@@ -1,3 +1,4 @@
+import { ArrowUpRight, ArrowUp, ArrowDown, ArrowLeft } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import "../archive.css";
 import "./vividly.css";
@@ -27,7 +28,7 @@ export function DinnerPage(){
     <section className="case-hero case-hero-clean">
       <img src={dinner.image} alt="Buccellati emblem on the dining room window"/>
       <div className="case-hero-overlay">
-        <a className="case-back-link" href="/#work">← Back to Work</a>
+        <a className="case-back-link" href="/#work"><ArrowLeft className="folio-icon" aria-hidden="true" /> Back to Work</a>
         <div className="case-hero-copy"><h1>Buccellati<br/>HJ VIP Dinner</h1></div>
       </div>
     </section>
@@ -46,9 +47,9 @@ const linkedin = "https://www.linkedin.com/in/bosco-wing-pong-sin-51201b309";
 const photo = "https://bc813323.boscography.pages.dev/";
 export function StudioFooter() {
   return <footer className="studio-footer" id="contact"><p className="studio-large">Bosco<br/>Sin</p>
-    <div className="footer-links"><div><p>Navigation</p><a href="/">Home</a><a href="/#work">Works</a><a href="/about">About</a><a href={projects[6].externalUrl}>All projects ↗</a></div>
-    <div><p>Contact</p><a href={linkedin}>LinkedIn ↗</a><a href="https://www.instagram.com/bosco.wpsin/">Instagram ↗</a></div>
-    <div><p>Elsewhere</p><a href={photo}>Photography ↗</a><a href="/BOSCOSIN_CV_26JUL.pdf">Résumé ↗</a></div></div>
+    <div className="footer-links"><div><p>Navigation</p><a href="/">Home</a><a href="/#work">Works</a><a href="/about">About</a><a href={projects[6].externalUrl}>All projects <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>
+    <div><p>Contact</p><a href={linkedin}>LinkedIn <ArrowUpRight className="folio-icon" aria-hidden="true" /></a><a href="https://www.instagram.com/bosco.wpsin/">Instagram <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>
+    <div><p>Elsewhere</p><a href={photo}>Photography <ArrowUpRight className="folio-icon" aria-hidden="true" /></a><a href="/BOSCOSIN_CV_26JUL.pdf">Résumé <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div></div>
     <small>© Bosco Sin · Visual design portfolio</small></footer>;
 }
 const vividFilms = [
@@ -91,14 +92,14 @@ export function VividlyPage(){
           </figure>
         )}
       </section>
-      <a href="/">← Back to works</a>
+      <a href="/"><ArrowLeft className="folio-icon" aria-hidden="true" /> Back to works</a>
     </main>
     <StudioFooter/>
   </div>;
 }
 const polyFilm=new URL("../media/poly-mgm.mp4",import.meta.url).href;
 export function PolyPage(){
-  return <div className="vividly-page poly-page"><CaseNav/><main><div className="case-hero-copy vivid-title"><p>Selected work</p><h1>Poly MGM Museum <small>Luminous Brilliance</small></h1></div><video src={polyFilm} controls playsInline preload="metadata" aria-label="Poly MGM Museum Luminous Brilliance"/><a href="/">← Back to works</a></main><StudioFooter/></div>;
+  return <div className="vividly-page poly-page"><CaseNav/><main><div className="case-hero-copy vivid-title"><p>Selected work</p><h1>Poly MGM Museum <small>Luminous Brilliance</small></h1></div><video src={polyFilm} controls playsInline preload="metadata" aria-label="Poly MGM Museum Luminous Brilliance"/><a href="/"><ArrowLeft className="folio-icon" aria-hidden="true" /> Back to works</a></main><StudioFooter/></div>;
 }
 
 function Clip({src,playing,poster}:{src:string;playing:boolean;poster:string}){
@@ -217,10 +218,14 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    const theme=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
    if(!theme || expanded)return;
    const previous=theme.content;
+   const media=theme.media;
+   // Let touch browsers sample the page behind translucent toolbars.
+   theme.media="(pointer: fine)";
    const color=visible || dark ? "#090909" : "#efefee";
    theme.content=color;
    document.documentElement.style.setProperty("--archive-edge",color);
    return ()=>{
+     theme.media=media;
      theme.content=previous;
      document.documentElement.style.removeProperty("--archive-edge");
    };
@@ -348,7 +353,7 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    </div>
  <div className="index-meta"><span>{metadata?.year}</span>{selected===photographicArt ? "Photography" : metadata?.category?.split(" / ")[0] || categories[work.indexOf(selected)].map(i=>groups[i]).join(" / ")}</div>
  <div className="index-title"><span>{number(active%count)} / {number(count-1)}</span>{selected.name}</div>
- <footer className="archive-foot"><span>© Bosco Sin</span><div><button data-dial-toggle aria-label="Dial sound" aria-pressed={ready&&!muted} onClick={toggleSound}>{muted?"Sound off":ready?"Sound on":"Enable sound"}</button>{count>1&&<><button aria-label="Previous project" onClick={()=>step(-1)}>↑</button></>}{number(active)} / {number(count-1)}{count>1&&<button disabled={active===count-1} aria-label="Next project" onClick={()=>step(1)}>↓</button>}</div></footer>
+ <footer className="archive-foot"><span>© Bosco Sin</span><div><button data-dial-toggle aria-label="Dial sound" aria-pressed={ready&&!muted} onClick={toggleSound}>{muted?"Sound off":ready?"Sound on":"Enable sound"}</button>{count>1&&<><button aria-label="Previous project" onClick={()=>step(-1)}><ArrowUp className="folio-icon" aria-hidden="true" /></button></>}{number(active)} / {number(count-1)}{count>1&&<button disabled={active===count-1} aria-label="Next project" onClick={()=>step(1)}><ArrowDown className="folio-icon" aria-hidden="true" /></button>}</div></footer>
  </section>
  </div>
  <div aria-hidden="true" style={{height:"calc(var(--run,50%) + "+(count-1)*stride+"px)"}}/>
@@ -407,8 +412,8 @@ export function ProjectStrip({ pathname }: { pathname: string }) {
   },[pathname]);
   return <aside className="project-strip" data-top={atTop} aria-label="Browse projects">
     <div className="project-strip-actions">
-      <button onClick={home}>↑ All projects</button>
-      {atTop && <button onClick={more}>↓ Project details</button>}
+      <button onClick={home}><ArrowUp className="folio-icon" aria-hidden="true" /> All projects</button>
+      {atTop && <button onClick={more}><ArrowDown className="folio-icon" aria-hidden="true" /> Project details</button>}
     </div>
     <nav aria-label="Project thumbnails">{[...work,photographicArt].map(p => {
       const selected = pathname === "/projects/" + p.slug;
@@ -439,5 +444,5 @@ export function SocialMediaPage(){
  return <div className="vividly-page social-media-page"><CaseNav/><main>
  <div className="case-hero-copy"><p>Selected work</p><h1>Social Media Post Design</h1></div>
  <video src={"/projects/social.mp4"} controls playsInline preload="metadata" aria-label="Social Media Post Design"/>
- <a href="/">← Back to works</a></main><StudioFooter/></div>;
+ <a href="/"><ArrowLeft className="folio-icon" aria-hidden="true" /> Back to works</a></main><StudioFooter/></div>;
 }

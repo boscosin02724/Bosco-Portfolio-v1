@@ -1,5 +1,6 @@
 export const stride = 160;
-export const introDistance = (rail: HTMLElement) => Math.round(rail.clientHeight * .5);
+const stageFor = (rail: HTMLElement) => rail.querySelector<HTMLElement>(".vertical-stage")!;
+export const introDistance = (rail: HTMLElement) => Math.round(stageFor(rail).clientHeight * .5);
 const clamp = (n: number) => Math.max(0, Math.min(1, n));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -8,6 +9,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 // Only the viewport measurement changes their underlying layout dimensions.
 export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: boolean,
   onFocus: (index: number, changed: boolean) => void, onReel: (visible: boolean) => void, prepare: () => void) {
+  const stage = stageFor(rail);
   const cards = Array.from(rail.querySelectorAll<HTMLAnchorElement>(".vertical-stage a"));
   let height = 0, width = 0, run = 0, size = 0, peek = 0, stackWidth = 0, gap = 0, safeBottom = 0;
   let frame = 0, lastTime = 0, lastFocus = -1, lastReel: boolean | undefined;
@@ -15,10 +17,12 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
   const scale = (n: number) => n === 0 ? 1 : Math.max(.13, .22 - (n - 1) * .045);
   const offsets = [0];
   function measure() {
-    height = rail.clientHeight;
-    width = rail.clientWidth;
+    height = stage.clientHeight;
+    width = stage.clientWidth;
     run = introDistance(rail);
-    size = Math.min(width * (width <= 700 ? .65 : .3125), height * .64);
+    const compact = width <= 560 && height > width * 1.05;
+    rail.dataset.compact = String(compact);
+    size = Math.min(width * (compact ? .65 : Math.min(.38, .3125 + Math.max(0, 720 - width) / 2000)), height * .64);
     safeBottom = parseFloat(getComputedStyle(rail.querySelector(".reel-intro")!).paddingBottom) || 0;
     peek = Math.min(52, height * .058);
     stackWidth = Math.min(size, width * .405, 1.3 * Math.max(120, Math.min(width * .18, 210)));
@@ -126,10 +130,12 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
     paint(position);
   }
   function resize() {
-    const y = rail.scrollTop;
-    const next = y < run ? y / run * introDistance(rail) : introDistance(rail) + y - run;
+    if (!stage.clientHeight || !stage.clientWidth) return;
+    // Preserve the rendered project even if the browser clamps scrollTop mid-fold.
+    const oldRun = run;
+    const y = position;
     measure();
-    rail.scrollTop = next;
+    rail.scrollTop = y < oldRun ? y / oldRun * run : run + y - oldRun;
     sync();
   }
   measure();
@@ -138,12 +144,17 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
   rail.addEventListener("scroll", scroll);
   rail.addEventListener("portfolio:sync", sync);
   rail.addEventListener("portfolio:freeze",freeze);
+  const observer = new ResizeObserver(() => {
+    if (stage.clientHeight !== height || stage.clientWidth !== width) resize();
+  });
+  observer.observe(stage);
   window.addEventListener("resize", resize);
   return () => {
     cancelAnimationFrame(frame);
     rail.removeEventListener("scroll", scroll);
     rail.removeEventListener("portfolio:sync", sync);
     rail.removeEventListener("portfolio:freeze",freeze);
+    observer.disconnect();
     window.removeEventListener("resize", resize);
   };
 }

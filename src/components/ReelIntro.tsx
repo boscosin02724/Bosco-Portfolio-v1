@@ -1,3 +1,4 @@
+import { ArrowDown, RotateCw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import "./reel-intro.css";
 
@@ -80,18 +81,18 @@ export function ReelIntro({visible, enter}: {
     <h1 className="sr-only">Bosco Sin</h1>
     <div inert={!ready} className="reel-bottom">
       <a href="/showreel.mp4">full showreel</a>
-      <button className="reel-cue" onClick={enter}>scroll to projects ↓</button>
+      <button className="reel-cue" onClick={enter}>scroll to projects <ArrowDown className="folio-icon" aria-hidden="true" /></button>
       <button onClick={()=>setPaused(playing)}>{playing ? "pause" : "play"}</button>
     </div>
     <div className="reel-loader" data-ready={ready} inert={ready}>
       <div className="reel-top"><span>Bosco Sin</span><small>Showreel</small></div>
       <div className="reel-meter">
-        {status==="error" ? <button onClick={()=>{setProgress(0);setStatus("loading");retry(n=>n+1)}}>Retry ↻</button> :
+        {status==="error" ? <button onClick={()=>{setProgress(0);setStatus("loading");retry(n=>n+1)}}>Retry <RotateCw className="folio-icon" aria-hidden="true" /></button> :
         <span role="progressbar" aria-label="Loading showreel" aria-valuenow={progress}>{progress}<sup>%</sup></span>}
       </div>
       <div className="reel-bottom">
         <span>{status==="error" ? "Video unavailable" : "Loading reel"}</span>
-        <button onClick={enter}>Skip to projects ↓</button>
+        <button onClick={enter}>Skip to projects <ArrowDown className="folio-icon" aria-hidden="true" /></button>
       </div>
       <i style={{transform:"scaleX("+progress/100+")"}}/>
     </div>

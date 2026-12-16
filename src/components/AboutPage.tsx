@@ -1,3 +1,4 @@
+import { ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { CaseNav } from "./CaseNav";
 import { StudioFooter } from "./StudioHome";
@@ -45,7 +46,7 @@ export function AboutPage(){
  <main>
  <section id="introduction" className="info-intro">
  <div><p className="info-label">About Bosco Sin</p><h1><Reveal delay={.12} text="I design brand experiences through AI, motion and spatial storytelling."/></h1><p className="info-statement"><Reveal delay={.28} text={`${profile.bio} My practice connects visual identity, moving image and physical space, from exhibition concepts to campaign visuals and social content.`}/></p></div>
- <aside id="practice"><h2 className="info-label">Focus &amp; approach</h2><ul><li>Clear visual storytelling</li><li>Connected brand experiences</li><li>Care in every detail</li><li>Ideas shaped through experimentation</li><li>Motion with purpose</li><li>Design across formats</li></ul><a className="info-resume" href="/BOSCOSIN_CV_26JUL.pdf">View résumé ↗</a></aside>
+ <aside id="practice"><h2 className="info-label">Focus &amp; approach</h2><ul><li>Clear visual storytelling</li><li>Connected brand experiences</li><li>Care in every detail</li><li>Ideas shaped through experimentation</li><li>Motion with purpose</li><li>Design across formats</li></ul><a className="info-resume" href="/BOSCOSIN_CV_26JUL.pdf">View résumé <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></aside>
  </section>
  <section id="services" className="info-services">
  <aside><h2 className="info-label"><Reveal delay={0} text="Project contexts"/></h2><ServiceList items={["Exhibitions & cultural spaces", "Events & entertainment", "Fashion & luxury", "Brand campaigns", "Digital & social content"]}/></aside>
