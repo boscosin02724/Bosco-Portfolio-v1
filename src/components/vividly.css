@@ -1,0 +1,32 @@
+.vividly-page.vividly-hk main {
+  padding: 0 var(--gutter) clamp(64px, 8vw, 144px);
+  font: 500 clamp(14px, 1.05vw, 20px)/1.35 var(--font-sans);
+  color: var(--ink);
+}
+.vivid-films {
+  display: grid;
+  grid-template-columns: minmax(0, 8fr) minmax(0, 9fr);
+  gap: clamp(40px, 5vw, 96px) var(--gutter);
+  margin-bottom: clamp(44px, 5vw, 96px);
+}
+.vivid-films figure:first-child, .vivid-films figure:last-child {grid-column: 1 / -1}
+.vivid-films figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8em 0 1.2em;
+  border-top: 1px solid #cecece;
+  letter-spacing: -.025em;
+}
+.vivid-films figcaption span:last-child {color: var(--muted); font-variant-numeric: tabular-nums}
+.vividly-hk .vivid-films video {
+  display: block;
+  width: 100%;
+  margin: 0;
+  max-height: none;
+  object-fit: contain;
+  background: white;
+}
+@media (max-width: 700px) {
+  .vivid-films {grid-template-columns: minmax(0, 1fr)}
+}

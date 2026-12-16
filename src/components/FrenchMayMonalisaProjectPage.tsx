@@ -70,7 +70,7 @@ export function FrenchMayMonalisaProjectPage() {
           <div className="case-gallery">
             {caseStudy.gallery.map((item) => (
               <figure key={item.image} className={`case-gallery-item case-gallery-${item.layout}`}>
-                <img src={item.image} alt={item.caption} />
+                <img loading="lazy" decoding="async" src={item.image} alt={item.caption} />
                 <figcaption>{item.caption}</figcaption>
               </figure>
             ))}

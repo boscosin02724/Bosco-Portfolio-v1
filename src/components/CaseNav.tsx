@@ -1,49 +1,54 @@
-import { useRef, useState } from "react";
-import { X } from "lucide-react";
-import { MobileNavPanel, NavDropdowns } from "./NavDropdowns";
-import { useNavContrast } from "./useNavContrast";
-
-export function CaseNav() {
-  const navRef = useRef<HTMLElement>(null);
-  const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
-  const [isMobileDetailOpen, setIsMobileDetailOpen] = useState(false);
-  const isNavOnLight = useNavContrast(navRef);
-
-  return (
-    <header className="case-nav">
-      <nav
-        ref={navRef}
-        className={`hero-glass-nav case-glass-nav${isMobileNavOpen ? " is-mobile-open" : ""}${isMobileDetailOpen ? " is-mobile-detail-open" : ""}${isNavOnLight ? " nav-on-light" : ""}`}
-        aria-label="Project navigation"
-      >
-        <a href="/" className="hero-glass-logo" aria-label="Bosco Sin home">
-          Bosco Sin
-        </a>
-        <span className="hero-nav-divider" aria-hidden="true" />
-        <button
-          className="hero-menu-toggle"
-          type="button"
-          aria-label={isMobileNavOpen ? "Close menu" : "Open menu"}
-          aria-expanded={isMobileNavOpen}
-          aria-controls="case-mobile-nav-links"
-          onClick={() =>
-            setIsMobileNavOpen((isOpen) => {
-              if (isOpen) setIsMobileDetailOpen(false);
-              return !isOpen;
-            })
-          }
-        >
-          {isMobileNavOpen ? <X className="hero-menu-close-icon" size={17} strokeWidth={1.8} /> : "Menu"}
-        </button>
-        <NavDropdowns sectionPrefix="/" />
-        <MobileNavPanel
-          id="case-mobile-nav-links"
-          isOpen={isMobileNavOpen}
-          onDetailChange={setIsMobileDetailOpen}
-          sectionPrefix="/"
-          onNavigate={() => setIsMobileNavOpen(false)}
-        />
-      </nav>
-    </header>
-  );
+import {useState,useLayoutEffect,useRef} from "react";
+export const groups=["all projects","exhibitions","events","identity","motion"];
+export function CaseNav({filter=0,choose}:{filter?:number;choose?:(i:number)=>void}){
+ const [panel,set]=useState("");
+ const nav=useRef<HTMLElement>(null);
+ useLayoutEffect(()=>{
+   if(choose)return;
+   const bar=nav.current!;
+   const canvas=document.createElement("canvas");canvas.width=canvas.height=5;
+   const ctx=canvas.getContext("2d",{willReadFrequently:true})!;
+   let sampled=-Infinity;
+   const update=()=>{
+     if(bar.closest("[hidden],.outgoing,.morphing"))return;
+     sampled=performance.now();
+     for(const item of Array.from(bar.children)){
+       const rect=item.getBoundingClientRect();
+       if(!rect.width)continue;
+       const x=rect.left+Math.min(45,rect.width/2),y=rect.top+10;
+       const stack=document.elementsFromPoint(x,y).filter(n=>!bar.contains(n));
+       const media=stack.find(n=>n instanceof HTMLImageElement||n instanceof HTMLVideoElement);
+       let tone=255;
+       for(const n of stack){
+         const rgb=getComputedStyle(n).backgroundColor.match(/[0-9.]+/g)?.map(Number);
+         if(rgb&&(rgb[3]??1)>.6){tone=.299*rgb[0]+.587*rgb[1]+.114*rgb[2];break}
+       }
+       if(media instanceof HTMLImageElement||media instanceof HTMLVideoElement){
+         const w=media instanceof HTMLVideoElement?media.videoWidth:media.naturalWidth;
+         const h=media instanceof HTMLVideoElement?media.videoHeight:media.naturalHeight;
+         const r=media.getBoundingClientRect(),scale=Math.max(r.width/w,r.height/h);
+         if(w&&h)try{
+           ctx.drawImage(media,w/2+(x-r.left-r.width/2)/scale-20,h/2+(y-r.top-r.height/2)/scale-10,40,20,0,0,5,5);
+           const data=ctx.getImageData(0,0,5,5).data;tone=0;
+           for(let i=0;i<data.length;i+=4)tone+=(data[i]*.299+data[i+1]*.587+data[i+2]*.114)/25;
+           if(media.closest(".case-hero"))tone*=.66;
+         }catch{canvas.width=5}
+       }
+       item.classList.toggle("light-type",tone<142);
+     }
+   };
+   let frame=0;
+   const schedule=()=>{if(!frame && performance.now()-sampled>=80)frame=requestAnimationFrame(()=>{frame=0;update()})};
+   update();window.addEventListener("scroll",schedule);window.addEventListener("resize",schedule);document.addEventListener("load",schedule,true);
+   const timer=setInterval(schedule,450);
+   return ()=>{clearInterval(timer);cancelAnimationFrame(frame);window.removeEventListener("scroll",schedule);window.removeEventListener("resize",schedule);document.removeEventListener("load",schedule,true)};
+ },[choose,panel]);
+ return <nav ref={nav} className="folio-nav" aria-label="Primary" onKeyDown={e=>{if(e.key==="Escape")set("")}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))set("")}}>
+ <a href="/">home</a>
+ <div><button aria-expanded={panel==="categories"} onClick={()=>set(panel==="categories"?"":"categories")}>[ {panel==="categories"?"⌃":"⌄"} ]　{groups[filter]}</button>
+ {panel==="categories"&&<div className="folio-options">{groups.map((g,i)=><a key={g} href={"/?category="+i+"#work"} onClick={e=>{if(choose){e.preventDefault();choose(i)}set("")}}>{g}</a>)}</div>}</div>
+ <div className="folio-links"><a href="/#work">projects,</a> <a href="/about">about,</a> <button onClick={()=>set(panel==="contact"?"":"contact")}>contact,</button> <a href="/BOSCOSIN_CV_26JUL.pdf">résumé ↗</a></div>
+ <div><button aria-expanded={panel==="menu"} onClick={()=>set(panel==="menu"?"":"menu")}>{panel==="menu"?"close":"menu"}</button>
+ {panel==="menu"&&<div className="folio-options" onClick={()=>set("")}><a href="/#work">projects</a><a href="/about">about</a><button onClick={e=>{e.stopPropagation();set("contact")}}>contact</button><a href="/showreel.mp4">showreel ↗</a><a href="https://bc813323.boscography.pages.dev/">photography ↗</a><a href="/BOSCOSIN_CV_26JUL.pdf">résumé ↗</a></div>}</div>{panel==="about"&&<div className="nav-info">Bosco Sin<br/>Brand identity, motion design and spatial storytelling.</div>}
+ {panel==="contact"&&<div className="nav-info"><a href="https://www.linkedin.com/in/bosco-wing-pong-sin-51201b309">LinkedIn ↗</a>　<a href="https://www.instagram.com/bosco.wpsin/">Instagram ↗</a></div>}</nav>
 }

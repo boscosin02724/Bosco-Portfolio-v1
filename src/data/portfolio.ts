@@ -32,7 +32,7 @@ export const projects = [
     scale: "feature",
     tone: "warm",
     slug: "bosideng-50th-anniversary-exhibition",
-    image: "/projects/bosideng/cover.png",
+    image: "/projects/bosideng/cover.webp",
   },
   {
     name: "HAHALULU x MGM Macau",
@@ -41,7 +41,7 @@ export const projects = [
     scale: "feature",
     tone: "mono",
     slug: "hahalulu-mgm-macau",
-    image: "/projects/hahalulu/cover.png",
+    image: "/projects/hahalulu/cover.webp",
   },
   {
     name: "M+ Gala",
@@ -50,7 +50,7 @@ export const projects = [
     scale: "wide",
     tone: "gallery",
     slug: "mplus-gala",
-    image: "/projects/mplus/cover.png",
+    image: "/projects/mplus/cover.webp",
   },
   {
     name: "DJ Snake Live in Hong Kong",
@@ -68,7 +68,7 @@ export const projects = [
     scale: "standard",
     tone: "silver",
     slug: "french-may-monalisa-merch",
-    image: "/projects/french-may-monalisa/cover.png",
+    image: "/projects/french-may-monalisa/cover.webp",
   },
   {
     name: "3D Animation",
@@ -76,7 +76,7 @@ export const projects = [
     year: "2024-2026",
     scale: "wide",
     tone: "identity",
-    image: "/projects/3d-animation/cover.png",
+    image: "/projects/3d-animation/cover.webp",
     slug: "3d-animation",
   },
   {
@@ -181,7 +181,7 @@ export const bosidengCaseStudy = {
   category: "Exhibition Design / 3D Rendering / Brand Experience",
   year: "2026",
   role: "Creative Planning / Spatial Design / AI Visualization",
-  cover: "/projects/bosideng/cover.png",
+  cover: "/projects/bosideng/cover.webp",
   overview:
     "A spatial brand experience translating BOSIDENG's 50-year journey into an immersive exhibition environment, combining heritage storytelling, technological innovation and mountaineering spirit.",
   description:
@@ -198,47 +198,47 @@ export const bosidengCaseStudy = {
     {
       zone: "Zone 01",
       title: "Arrival & Brand Landmark",
-      image: "/projects/bosideng/cover.png",
+      image: "/projects/bosideng/cover.webp",
       caption: "Exterior flagship experience",
       text: "A flagship entrance and architectural brand presence designed to announce the anniversary exhibition as a landmark destination.",
     },
     {
       zone: "Zone 02",
       title: "Snowfield Cocktail & Welcome Experience",
-      image: "/projects/bosideng/cocktail-bar.png",
+      image: "/projects/bosideng/cocktail-bar.webp",
       caption: "Snowfield cocktail reception",
       text: "An alpine reception moment extending the exhibition atmosphere into a premium guest experience.",
     },
     {
       zone: "Zone 03",
       title: "Heritage Beginning",
-      image: "/projects/bosideng/heritage.png",
+      image: "/projects/bosideng/heritage.webp",
       caption: "Heritage and craftsmanship storytelling",
       text: "A tactile origin story space translating craftsmanship, sewing heritage and brand memory into a warm spatial scene.",
     },
     {
       zone: "Zone 04",
       title: "Smart Manufacturing",
-      image: "/projects/bosideng/smart-manufacturing.png",
+      image: "/projects/bosideng/smart-manufacturing.webp",
       caption: "Smart manufacturing exhibition zone",
       text: "A future-facing technology zone visualizing AI down filling, production systems and manufacturing innovation.",
     },
     {
       zone: "Zone 05",
       title: "Timeline & Achievement Tower",
-      image: "/projects/bosideng/timeline.png",
+      image: "/projects/bosideng/timeline.webp",
       caption: "Brand timeline and achievement installation",
       text: "A vertical installation collecting milestones, awards and mountaineering achievements into a cinematic brand archive.",
     },
   ],
   gallery: [
-    { image: "/projects/bosideng/cover.png", caption: "Exterior flagship experience", layout: "feature" },
-    { image: "/projects/bosideng/cocktail-bar.png", caption: "Snowfield cocktail reception", layout: "wide" },
-    { image: "/projects/bosideng/smart-manufacturing.png", caption: "Smart manufacturing exhibition zone", layout: "split" },
-    { image: "/projects/bosideng/heritage.png", caption: "Heritage and craftsmanship storytelling", layout: "split" },
-    { image: "/projects/bosideng/timeline.png", caption: "Brand timeline and achievement installation", layout: "feature" },
-    { image: "/projects/bosideng/arrival-welcome.png", caption: "Guest welcome and retail experience", layout: "split" },
-    { image: "/projects/bosideng/fashion-tree.png", caption: "Central fashion and product storytelling", layout: "split" },
+    { image: "/projects/bosideng/cover.webp", caption: "Exterior flagship experience", layout: "feature" },
+    { image: "/projects/bosideng/cocktail-bar.webp", caption: "Snowfield cocktail reception", layout: "wide" },
+    { image: "/projects/bosideng/smart-manufacturing.webp", caption: "Smart manufacturing exhibition zone", layout: "split" },
+    { image: "/projects/bosideng/heritage.webp", caption: "Heritage and craftsmanship storytelling", layout: "split" },
+    { image: "/projects/bosideng/timeline.webp", caption: "Brand timeline and achievement installation", layout: "feature" },
+    { image: "/projects/bosideng/arrival-welcome.webp", caption: "Guest welcome and retail experience", layout: "split" },
+    { image: "/projects/bosideng/fashion-tree.webp", caption: "Central fashion and product storytelling", layout: "split" },
   ],
   contributions: [
     "Concept Development",
@@ -262,7 +262,7 @@ export const hahaluluCaseStudy = {
   category: "Spatial Visual / Character Worldbuilding / Event Experience",
   year: "2026",
   role: "Creative 3D Design / Environment Design / AIGC Visualization",
-  cover: "/projects/hahalulu/cover.png",
+  cover: "/projects/hahalulu/cover.webp",
   overview:
     "A playful spatial visual experience translating HAHALULU's character language into immersive event environments for MGM Macau.",
   description:
@@ -292,7 +292,7 @@ export const hahaluluCaseStudy = {
   ],
   gallery: [
     {
-      image: "/projects/hahalulu/cover.png",
+      image: "/projects/hahalulu/cover.webp",
       caption: "Immersive atrium character world",
       layout: "feature",
     },
@@ -325,7 +325,7 @@ export const mplusCaseStudy = {
   category: "Gala Event / Visual Identity / Spatial Design",
   year: "2026",
   role: "Spatial Concept / Visitor Journey / 3D Visualization",
-  cover: "/projects/mplus/cover.png",
+  cover: "/projects/mplus/cover.webp",
   overview:
     "A sophisticated gala event design proposal for M+, shaping an immersive guest experience around contemporary culture, hospitality and spatial storytelling.",
   description:
@@ -355,22 +355,27 @@ export const mplusCaseStudy = {
   ],
   gallery: [
     {
-      image: "/projects/mplus/cover.png",
+      image: "/projects/mplus/cover.webp",
       caption: "Terrace cocktail and harbour-facing welcome moment",
       layout: "feature",
     },
     {
-      image: "/projects/mplus/gallery-arrival.png",
+      image: "/projects/mplus/gallery-arrival.webp",
       caption: "Gallery arrival and art-led hospitality experience",
       layout: "split",
     },
     {
-      image: "/projects/mplus/gallery-corridor.png",
+      image: "/projects/mplus/gallery-corridor.webp",
       caption: "Immersive red carpet and black-box exhibition corridor",
       layout: "split",
     },
     {
-      image: "/projects/mplus/gallery-cocktail.png",
+      image: "/projects/mplus/gallery-restored.webp",
+      caption: "M+ Restored film installation concept on the Grand Stair",
+      layout: "panorama",
+    },
+    {
+      image: "/projects/mplus/gallery-cocktail.webp",
       caption: "Night-time cocktail reception and social gathering area",
       layout: "wide",
     },
@@ -380,7 +385,7 @@ export const mplusCaseStudy = {
       layout: "split",
     },
     {
-      image: "/projects/mplus/gallery-dinner.png",
+      image: "/projects/mplus/gallery-dinner.webp",
       caption: "Gala dinner staging and premium hospitality atmosphere",
       layout: "split",
     },
@@ -441,27 +446,27 @@ export const djSnakeCaseStudy = {
       layout: "feature",
     },
     {
-      image: "/projects/dj-snake/harbourfront.png",
+      image: "/projects/dj-snake/harbourfront.webp",
       caption: "Central Harbourfront event atmosphere",
       layout: "split",
     },
     {
-      image: "/projects/dj-snake/stage-aerial.png",
+      image: "/projects/dj-snake/stage-aerial.webp",
       caption: "Skyline stage simulation",
       layout: "split",
     },
     {
-      image: "/projects/dj-snake/terrace.png",
+      image: "/projects/dj-snake/terrace.webp",
       caption: "Hospitality and crowd energy",
       layout: "wide",
     },
     {
-      image: "/projects/dj-snake/stage-crowd.png",
+      image: "/projects/dj-snake/stage-crowd.webp",
       caption: "Stage-facing crowd visualization",
       layout: "split",
     },
     {
-      image: "/projects/dj-snake/ooh.png",
+      image: "/projects/dj-snake/ooh.webp",
       caption: "SOGO and TST mega-screen OOH simulation",
       layout: "split",
     },
@@ -486,7 +491,7 @@ export const frenchMayMonalisaCaseStudy = {
   category: "AIGC IP Design / 3D Merchandising / Spatial Display",
   year: "2026",
   role: "AI IP Design / 3D Development / Production Visualization",
-  cover: "/projects/french-may-monalisa/cover.png",
+  cover: "/projects/french-may-monalisa/cover.webp",
   overview:
     "A playful AI and 3D IP design project reimagining the Mona Lisa as a contemporary Hong Kong collectible character system for French May.",
   description:
@@ -520,17 +525,17 @@ export const frenchMayMonalisaCaseStudy = {
   ],
   gallery: [
     {
-      image: "/projects/french-may-monalisa/cover.png",
+      image: "/projects/french-may-monalisa/cover.webp",
       caption: "Hong Kong-inspired Mona Lisa IP world",
       layout: "feature",
     },
     {
-      image: "/projects/french-may-monalisa/merch.png",
+      image: "/projects/french-may-monalisa/merch.webp",
       caption: "Collectible merchandise system",
       layout: "wide",
     },
     {
-      image: "/projects/french-may-monalisa/collectible.png",
+      image: "/projects/french-may-monalisa/collectible.webp",
       caption: "3D figure and object set",
       layout: "feature",
     },

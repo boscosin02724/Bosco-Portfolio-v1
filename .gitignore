@@ -3,3 +3,6 @@ dist
 .ms-playwright
 .DS_Store
 *.local
+
+# Local deployment archive
+/Bosco-Portfolio-Publish.zip

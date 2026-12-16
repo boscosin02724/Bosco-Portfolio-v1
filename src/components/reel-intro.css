@@ -1,0 +1,108 @@
+.reel-intro {
+  position:absolute; inset:0; background:#090909; color:white;
+  --pad:clamp(18px,1.65vw,40px);
+  font:500 clamp(15px,1.1vw,20px)/1.2 var(--font-sans);
+}
+.vertical-scroll.portfolio-scroll {position:fixed;inset:0;overscroll-behavior:none}
+.portfolio-viewport {position:sticky;top:0;height:100%;overflow:hidden;isolation:isolate}
+.portfolio-viewport > .archive-home.vertical-index {
+  position:absolute;inset:0;pointer-events:none;background:transparent;
+}
+.project-atmosphere {position:absolute;inset:0;isolation:isolate;background:#efefee;opacity:var(--backdrop,0);transition:background-color 1.35s ease}
+.night .project-atmosphere {background:#090909}
+.portfolio-scroll .vertical-stage {position:absolute;inset:0}
+.portfolio-scroll .archive-foot {pointer-events:auto}
+.portfolio-scroll:not(.show-details) :is(.archive-foot,.index-title,.index-meta) {visibility:hidden;pointer-events:none}
+.portfolio-scroll:not(.at-reel) .reel-loader {display:none}
+.portfolio-scroll.at-reel:has(.reel-loader[data-ready=false]) :is(.folio-nav,.vertical-index) {visibility:hidden}
+.reel-intro>.reel-bottom {pointer-events:none}
+.portfolio-scroll.at-reel .reel-intro>.reel-bottom button {pointer-events:auto}
+.portfolio-scroll:not(.at-reel) .reel-intro>.reel-bottom {visibility:hidden;transition:visibility 0s .18s}
+.reel-intro>.reel-bottom {
+  font:500 clamp(12px,1vw,17px)/1.35 var(--font-sans);letter-spacing:-.01em;
+  text-transform:lowercase;
+  opacity:var(--cue,1);text-shadow:0 1px 6px #0009;
+}
+.reel-intro>.reel-bottom button {font:inherit}
+.reel-intro>.reel-bottom .reel-cue {bottom:calc(min(52px,5.8vh) + min(28px,3.36vh) + 8px)}
+.portfolio-scroll .vertical-stage a {
+  left:0;top:0;width:var(--card-size);transform-origin:0 0;user-select:none;
+  background:transparent;border:0;box-shadow:0 -3px 12px #0004,0 3px 12px #0003;
+}
+.portfolio-scroll .vertical-stage a:nth-child(-n+3) {will-change:transform}
+.portfolio-scroll .vertical-stage a:first-child {z-index:3}
+.portfolio-scroll .vertical-stage a:nth-child(2) {z-index:2}
+.portfolio-scroll .vertical-stage a:nth-child(3) {z-index:1}
+.portfolio-scroll .vertical-stage :is(img,video) {
+  pointer-events:none;transform:translate3d(0,var(--crop-y,0px),0);
+}
+.portfolio-scroll.dragging, .portfolio-scroll.dragging .vertical-stage a {cursor:grabbing}
+.portfolio-scroll .vertical-index :is(.index-title,.index-meta,.archive-foot) {opacity:var(--details,0);animation:none}
+.portfolio-scroll .vertical-index .archive-foot {z-index:4}
+.portfolio-scroll .vertical-stage {isolation:isolate}
+.portfolio-scroll .vertical-stage a:focus-visible {outline:2px solid currentColor;outline-offset:4px}
+.portfolio-scroll .reel-intro video {opacity:calc(1 - var(--backdrop,0)*.7)}
+
+.portfolio-scroll .folio-nav {position:absolute;inset:0 0 auto;color:#111;transition:color .32s ease}
+.portfolio-scroll[data-light-nav=true] .folio-nav {color:white;text-shadow:0 1px 4px #0007;background:linear-gradient(#0005,transparent)}
+.portfolio-scroll .folio-options {background:#fffffff5;color:#111;text-shadow:none;width:fit-content;padding:10px}
+.portfolio-scroll .folio-nav>div:last-child .folio-options {position:absolute;right:1.3vw}
+.portfolio-scroll .reel-loader {z-index:110}
+.portfolio-scroll :is(.vertical-stage,.index-title,.index-meta) {translate:0 var(--pull,0px)}
+@media (prefers-reduced-motion:no-preference) {
+  .reel-cue {animation:cue-breathe 2.8s cubic-bezier(.45,0,.25,1) infinite}
+  .reel-cue:is(:hover,:focus-visible) {animation-play-state:paused}
+  @keyframes cue-breathe {
+    0%,100% {translate:0 -3px;opacity:.78}
+    50% {translate:0 5px;opacity:1}
+  }
+  .portfolio-scroll:has(.reel-loader[data-ready=true]) .vertical-stage {
+    animation:peek-up 1s .38s cubic-bezier(.18,.84,.21,1) backwards;
+  }
+  @keyframes peek-up {from {transform:translateY(75px);opacity:0}}
+  .portfolio-scroll.at-reel:not(.has-scrolled) .reel-intro video {animation:dim-reel 1.15s .6s ease both}
+  @keyframes dim-reel {from {opacity:1} to {opacity:.83}}
+  .portfolio-scroll.has-scrolled .reel-intro video {opacity:calc(.83 - var(--backdrop,0)*.7)}
+
+}
+.portfolio-stage[data-expanded=true] .portfolio-scroll {visibility:hidden}
+.portfolio-scroll .archive-foot button:disabled {opacity:.3;cursor:default}
+.reel-intro video,.reel-intro::after,.reel-loader {position:absolute; inset:0; width:100%; height:100%; object-fit:cover}
+.reel-intro::after {content:""; background:linear-gradient(#0007,transparent 21%,transparent 48%,rgba(0,0,0,.12) 65%,rgba(0,0,0,.48) 84%,rgba(0,0,0,.82) 100%);pointer-events:none}
+.reel-top,.reel-bottom {position:absolute;z-index:1;left:var(--pad);right:var(--pad);display:flex;justify-content:space-between;align-items:center}
+.reel-top {top:var(--pad)}
+.reel-top :is(h1,span) {font:600 clamp(23px,2vw,40px)/1 var(--font-display);letter-spacing:-.065em}
+.reel-bottom,.reel-top small {font:400 clamp(11px,.94vw,16px)/1.35 "Geist Mono",monospace;text-transform:uppercase;letter-spacing:-.025em}
+.reel-bottom {bottom:max(var(--pad),env(safe-area-inset-bottom))}
+.reel-bottom button {padding-block:12px;margin-block:-12px;text-transform:inherit}
+.reel-intro> .reel-bottom button:first-of-type {position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
+.reel-intro :is(button,a):hover {text-decoration:underline;text-underline-offset:4px}
+.reel-loader {background:#efefee;color:#111;z-index:2;display:grid;place-items:center;transition:opacity .48s .22s,visibility 0s .7s}
+.reel-loader[data-ready=true] {opacity:0;visibility:hidden;pointer-events:none}
+.reel-meter {font:600 clamp(86px,12vw,230px)/1 var(--font-display);letter-spacing:-.085em;font-variant-numeric:tabular-nums}
+.reel-meter sup {font:400 .23em "Geist Mono",monospace;vertical-align:top;top:.45em;letter-spacing:0;margin-left:.35em}
+.reel-meter button {font-size:.45em;letter-spacing:-.055em}
+.reel-loader i {position:absolute;bottom:0;width:100%;height:3px;background:currentColor;transform-origin:left;transition:transform .12s linear}
+@media (prefers-reduced-motion: reduce) {
+ .reel-intro,.reel-loader,.reel-loader i {transition:none!important}
+}
+
+
+/* Keep the gallery behind the actual detail cover during both directions. */
+.portfolio-stage.in-flight .portfolio-scroll,
+.portfolio-stage.in-flight .portfolio-scroll .vertical-index {visibility:visible}
+.portfolio-stage.in-flight .portfolio-scroll,.portfolio-scroll[data-frozen] {overflow:hidden}
+.portfolio-scroll[data-frozen] {pointer-events:none}
+.portfolio-scroll[data-frozen] .vertical-stage a {pointer-events:none}
+.portfolio-stage .detail-layer.morphing {position:fixed;inset:0;overflow:hidden;will-change:clip-path}
+.portfolio-stage .detail-layer .case-hero,
+.portfolio-stage .detail-layer .case-hero > :is(img,video) {height:100%;height:100dvh}
+.portfolio-stage .detail-layer .case-hero-copy {animation:none}
+.portfolio-stage.in-flight .project-strip nav {overflow:visible}
+.portfolio-stage.in-flight .project-strip nav a {transition:none}
+
+.portfolio-stage.in-flight .vertical-stage {visibility:hidden}
+.portfolio-stage.in-flight .project-strip nav a {pointer-events:none;outline:none;will-change:transform}
+.portfolio-stage .project-strip nav a {width:min(calc((100vw - 80px) / 12),clamp(30px,5.2vw,84px))}
+.portfolio-stage .project-strip nav a img {min-width:0;min-height:0}
+.portfolio-stage .project-strip nav a[href$="/buccellati-hj-vip-dinner"] img {filter:grayscale(1)}

@@ -3,14 +3,6 @@
 @tailwind utilities;
 
 @font-face {
-  font-family: "TT Mussels Trial";
-  src: url("/fonts/tt-mussels-trial-demibold.otf") format("opentype");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
   font-family: "Neue Haas Unica Pro";
   src: url("/fonts/NeueHaasUnicaPro-Regular.ttf") format("truetype");
   font-weight: 400;
@@ -360,7 +352,7 @@ a {
 
 .page-transition-copy strong {
   max-width: 70rem;
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(3rem, 8vw, 9rem);
   font-weight: 600;
   letter-spacing: 0.045em;
@@ -561,7 +553,7 @@ a {
 
 .hero-copy h1 {
   max-width: 100%;
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(4.9rem, 8.5vw, 11.1rem);
   font-weight: 600;
   line-height: 0.9;
@@ -617,7 +609,7 @@ a {
 
 .hero-tagline {
   margin-top: clamp(1rem, 1.8vw, 1.5rem);
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   letter-spacing: 0.04em;
   color: rgba(255, 255, 255, 0.9) !important;
   font-size: clamp(1.35rem, 2vw, 2.3rem) !important;
@@ -1423,7 +1415,7 @@ a {
   align-self: start;
   border-bottom: 1px solid rgba(8, 8, 8, 0.18);
   padding-bottom: 1.4rem;
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   color: rgba(8, 8, 8, 0.72);
   font-size: clamp(2.45rem, 4.9vw, 5.32rem);
   letter-spacing: 0.06em;
@@ -1480,7 +1472,7 @@ a {
 }
 
 .about-metric strong {
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   color: rgba(8, 8, 8, 0.76);
   font-size: clamp(2.2rem, 4vw, 4.6rem);
   font-weight: 600;
@@ -2195,7 +2187,7 @@ a {
 
 .boscography-intro-copy h2 {
   margin: 0;
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(4rem, 10vw, 11.5rem);
   font-weight: 600;
   letter-spacing: 0.055em;
@@ -2219,7 +2211,7 @@ a {
 }
 
 .boscography-count strong {
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   color: #ff6a21;
   font-size: clamp(3rem, 5vw, 6rem);
   font-weight: 600;
@@ -2303,7 +2295,7 @@ a {
   top: 49%;
   left: 50%;
   color: rgba(8, 8, 8, 0.045);
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(5rem, 15vw, 17rem);
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -3349,7 +3341,7 @@ a {
 
 .scroll-story-beyond h2,
 .scroll-story-practice h2 {
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(3rem, 8vw, 8.6rem);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -3365,7 +3357,7 @@ a {
 
 .scroll-story-ending p {
   margin: 0 0 1.1rem;
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(3rem, 7.6vw, 8rem);
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -4971,7 +4963,7 @@ a {
 
 .animation-heading h1 {
   margin-top: 0.45rem;
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(3rem, 4.9vw, 6.2rem);
   font-weight: 600;
   letter-spacing: 0.045em;
@@ -5345,7 +5337,7 @@ a {
 
 .animation-modal-content h2 {
   margin-top: 1rem;
-  font-family: "TT Mussels Trial", var(--font-sans);
+  font-family: var(--font-sans);
   font-size: clamp(3rem, 5vw, 6.6rem);
   font-weight: 600;
   letter-spacing: 0.035em;

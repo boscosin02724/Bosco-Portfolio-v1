@@ -136,6 +136,13 @@ export function ThreeDAnimationProjectPage() {
       <CaseNav />
 
       <main>
+        <section className="case-hero">
+          <video className="motion-cover" src={new URL("../media/loop-new.mp4", import.meta.url).href}
+            poster={animationProjects[0].image} muted playsInline loop autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches} />
+          <div className="case-hero-overlay"><div className="case-hero-copy">
+            <p>Motion Design / 3D Film / Visual Storytelling</p><h1>3D Animation</h1>
+          </div></div>
+        </section>
         <section className="animation-stage animation-fan-stage" aria-labelledby="animation-page-title">
           <div className="animation-grid" aria-hidden="true" />
           <div className="animation-backdrop-collage" aria-hidden="true">
@@ -164,9 +171,7 @@ export function ThreeDAnimationProjectPage() {
             <a href="/#work" className="animation-back-link">
               <ArrowLeft size={15} /> Selected work
             </a>
-            <p>Motion Design / 3D Film / Visual Storytelling</p>
-            <h1 id="animation-page-title">3D Animation</h1>
-            <span>Six selected worlds in motion.</span>
+            <h2 id="animation-page-title">Six selected worlds in motion.</h2>
           </header>
 
           <div

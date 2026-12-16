@@ -1,0 +1,117 @@
+
+.info-about{background:#fff;color:#101010;font:500 18px/1.4 var(--font-sans);min-height:100vh}
+.info-about main{padding:110px 2.6vw 0}
+
+
+.info-intro{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,20%);gap:12vw;padding-bottom:120px;scroll-margin-top:90px}
+.info-label{font:500 15px/1.4 var(--font-sans);color:#858585;margin:0 0 28px}
+.info-intro h1,.info-statement{font:500 clamp(28px,3.3vw,66px)/1.12 var(--font-sans);letter-spacing:-.045em;margin:0 0 .7em}
+.info-intro aside ul,.info-services aside ul{list-style:none;margin:0;padding:0;font-size:clamp(15px,1.25vw,23px);line-height:1.6}
+.info-resume{display:inline-block;margin-top:40px;border-bottom:1px solid}
+.info-services{display:grid;grid-template-columns:28% minmax(0,1fr) 17%;gap:5%;padding:80px 0 130px;border-top:1px solid #ccc;scroll-margin-top:70px}
+.info-service-list{list-style:none;margin:0;padding:0;font:500 clamp(28px,4.1vw,84px)/1.04 var(--font-sans);letter-spacing:-.055em}
+.info-reel video{width:100%;aspect-ratio:1.25;object-fit:cover;background:#111}
+.info-reel span{display:block;margin-top:12px;font-size:15px}
+.info-brands{scroll-margin-top:70px;padding-bottom:80px}
+.info-brands header{display:flex;justify-content:space-between;align-items:baseline;padding:20px 0 45px;border-top:1px solid #ccc}
+.info-brands header h2{font-size:22px}.info-brands header p{font-size:13px;color:#777}
+.info-brand-row {
+  display:grid;
+  grid-template-columns:35% 1fr;
+  column-gap:4%;
+  padding:28px 0;
+  border-top:1px solid #e5e5e5;
+  --slot:90px;
+}
+.info-brand-row h3 {
+  display:flex;
+  align-items:center;
+  min-height:var(--slot);
+  align-self:start;
+  margin:0;
+  font-size:13px;
+  font-weight:500;
+  color:#999;
+  text-transform:uppercase;
+}
+.info-brand-row>div {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:24px 16px;
+}
+.info-logo,.info-logo a {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:var(--slot);
+  min-width:0;
+}
+.info-logo {--width:144;container-type:inline-size;overflow:hidden}
+.info-logo a:hover {opacity:.55}
+
+/* Size each mark against the same responsive cell, including artwork margins. */
+.info-logo img {
+  display:block;
+  width:calc(var(--width) * min(1px, .61cqw));
+  max-width:none;
+  flex:none;
+  height:auto;
+  filter:brightness(0);
+  opacity:.5;
+}
+.info-logo-bosideng {--width:116}
+.info-logo-mplus {--width:86}
+.info-logo-french-may {--width:98}
+.info-logo-hkdc {--width:128}
+.info-logo-poly-museum {--width:143}
+.info-logo-hahalulu {--width:179}
+.info-logo-hahalulu img {filter:grayscale(1);transform:translate(-1.5%,22%)}
+.info-logo-mgm {--width:68}
+.info-logo-djsnake {--width:144}
+.info-logo-djsnake img {filter:grayscale(1)}
+.info-logo-poly {--width:132}
+.info-logo-gse {--width:94}
+.info-logo-buccellati {--width:141}
+.info-logo-tiffany {--width:144}
+
+@media(max-width:750px){
+  .info-about main{padding:95px 20px 0}
+  .info-intro{grid-template-columns:1fr;gap:45px;padding-bottom:65px}
+  .info-services{grid-template-columns:1fr;gap:40px;padding:45px 0 65px}
+  .info-service-list{font-size:clamp(32px,7vw,52px)}
+  .info-reel{max-width:260px}
+  .info-brand-row{grid-template-columns:1fr;gap:18px;--slot:76px;padding:22px 0}
+  .info-brand-row h3{min-height:0}
+  .info-brand-row>div{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+  .info-brands header{display:block}
+  .info-intro aside ul{columns:2;column-gap:25px}
+  .info-intro aside li{break-inside:avoid}
+}
+
+.info-logo img {max-height:100%;object-fit:contain}
+.info-logo-hahalulu img {max-height:none}
+.info-logo-chopard {--width:126}
+.info-logo-fortune {--width:119}
+.info-logo-gtef img,.info-logo-invest img {filter:grayscale(1) contrast(1.3);opacity:.72}
+
+@media (prefers-reduced-motion:no-preference){
+  @keyframes about-rise{
+    from{opacity:0;transform:translateY(.36em)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  .info-intro :is(.info-label,li,.info-resume){
+    animation:about-rise 1.05s cubic-bezier(.22,.68,.15,1) backwards;
+  }
+  .info-intro li{animation-delay:.2s}
+  .info-intro li:nth-child(2){animation-delay:.28s}
+  .info-intro li:nth-child(3){animation-delay:.36s}
+  .info-intro li:nth-child(4){animation-delay:.44s}
+  .info-intro li:nth-child(5){animation-delay:.52s}
+  .info-intro li:nth-child(6){animation-delay:.6s}
+  .info-intro .info-resume{animation-delay:.72s}
+}
+
+.info-logo-aia {--width:68}
+.info-logo-fwd {--width:108}
+.info-logo-prudential {--width:152}

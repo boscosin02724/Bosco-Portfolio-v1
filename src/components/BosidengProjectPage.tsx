@@ -75,7 +75,7 @@ export function BosidengProjectPage() {
           <div className="journey-track">
             {caseStudy.journey.map((zone) => (
               <article key={zone.zone} className="journey-card">
-                <img src={zone.image} alt={zone.title} />
+                <img loading="lazy" decoding="async" src={zone.image} alt={zone.title} />
                 <div>
                   <span>{zone.zone}</span>
                   <h3>{zone.title}</h3>
@@ -95,7 +95,7 @@ export function BosidengProjectPage() {
           <div className="case-gallery">
             {caseStudy.gallery.map((item) => (
               <figure key={item.image} className={`case-gallery-item case-gallery-${item.layout}`}>
-                <img src={item.image} alt={item.caption} />
+                <img loading="lazy" decoding="async" src={item.image} alt={item.caption} />
                 <figcaption>{item.caption}</figcaption>
               </figure>
             ))}

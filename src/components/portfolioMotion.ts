@@ -1,0 +1,148 @@
+export const stride = 160;
+export const introDistance = (rail: HTMLElement) => Math.round(rail.clientHeight * .5);
+const clamp = (n: number) => Math.max(0, Math.min(1, n));
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+// Keep a single set of media elements from the stack through the last project.
+// Only the viewport measurement changes their underlying layout dimensions.
+export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: boolean,
+  onFocus: (index: number, changed: boolean) => void, onReel: (visible: boolean) => void, prepare: () => void) {
+  const cards = Array.from(rail.querySelectorAll<HTMLAnchorElement>(".vertical-stage a"));
+  let height = 0, width = 0, run = 0, size = 0, peek = 0, stackWidth = 0, gap = 0;
+  let frame = 0, lastTime = 0, lastFocus = -1, lastReel: boolean | undefined;
+  let position = 0, lastProgress = -1;
+  const scale = (n: number) => n === 0 ? 1 : Math.max(.13, .22 - (n - 1) * .045);
+  const offsets = [0];
+  function measure() {
+    height = rail.clientHeight;
+    width = rail.clientWidth;
+    run = introDistance(rail);
+    size = Math.min(width * (width <= 700 ? .65 : .3125), height * .64);
+    peek = Math.min(52, height * .058);
+    stackWidth = Math.min(size, width * .405, 1.3 * Math.max(120, Math.min(width * .18, 210)));
+    gap = Math.min(height * .025, 20);
+    rail.style.setProperty("--run", run + "px");
+    rail.style.setProperty("--card-size", size + "px");
+    let top = (height - size * .75) / 2;
+    offsets[0] = top;
+    cards.forEach((a, i) => {
+      if(lastFocus===-1)a.tabIndex=-1;
+      a.dataset.offset = String(run + i * stride);
+      offsets[i + 1] = offsets[i] + size * .75 * scale(i) + gap;
+      top -= size * .75 * scale(i + 1) + gap;
+      offsets[-i - 1] = top;
+    });
+  }
+
+  function paint(y: number) {
+    const p = clamp(y / run);
+    const reel = p < .72;
+    if (lastReel !== reel) { lastReel = reel; onReel(reel); }
+    if(p!==lastProgress){
+      lastProgress=p;
+      rail.classList.toggle("at-reel", y < .5);
+      rail.classList.toggle("show-details", p > .55);
+      if (y > 0 && !rail.classList.contains("has-scrolled")) {
+        rail.classList.add("has-scrolled");
+        prepare();
+      }
+      rail.style.setProperty("--backdrop", String(1 - Math.pow(1 - clamp(p / .72), 2.4)));
+      rail.style.setProperty("--cue", String(1 - smooth(clamp(p / .115))));
+      rail.style.setProperty("--details", String(smooth(clamp((p - .55) / .39))));
+    }
+    const index = Math.max(0, Math.min(cards.length - 1, (y - run) / stride));
+    const focus = Math.round(index);
+    if (focus !== lastFocus) {
+      if(lastFocus>=0)cards[lastFocus].tabIndex=-1;
+      cards[focus].tabIndex=0;
+      onFocus(focus, lastFocus !== -1);
+      lastFocus = focus;
+    }
+    const base = Math.floor(index);
+    const fraction = mix(index - base, smooth(index - base), .25);
+    cards.forEach((a, i) => {
+      const d = i - base;
+      const w = size * mix(scale(Math.abs(d)), scale(Math.abs(d - 1)), fraction);
+      const rest = mix(offsets[d], offsets[d - 1], fraction);
+      const depth = Math.min(i, 6);
+      // Stagger by distance, never a timer. Reversing input retraces the same pose.
+      const t = clamp(p * (1 - depth * .105 * (1 - p)));
+      const unfold = 1 - (1 - t) ** 2 * (1 + .95 * t);
+      const startWidth = stackWidth * (1 - .105 * Math.min(i,2));
+      const startTop = i < 3 ? height - peek - i * Math.min(14,peek*.29) : height + 18;
+      const top = mix(startTop, rest, unfold);
+      const k = mix(startWidth, w, unfold) / size;
+      // Align all three centres until the narrow archive thumbnails peel away.
+      const x = (width - size * k) / 2 - (size - w) * .5 * smooth(unfold);
+      a.style.transform = `translate3d(${x}px,${top}px,0) scale(${k})`;
+      if(i>=3 && p<1) a.style.opacity=String(smooth(clamp((p-.09-depth*.045)/.43)));
+      else if(a.style.opacity)a.style.removeProperty("opacity");
+      // Cache a few blur levels instead of rasterizing every photo at a
+      // different blur radius on every scroll frame.
+      const distance=Math.abs(i-index);
+      const radius=distance<.72 ? 0 : distance<1.5 ? 2 : distance<2.5 ? 7 : 13;
+      const blur=i===1||i===2 ? mix(i===1?3:5,radius,smooth(clamp(p*1.6))) : radius;
+      const filter=blur ? "blur("+blur.toFixed(1)+"px)" : "none";
+      if(a.style.filter!==filter)a.style.filter=filter;
+      if(i<3){
+        // Keep the full 4:3 card. Centre the artwork within the visible part.
+        const hidden = Math.max(0, size * .75 - (height - top) / k);
+        if (hidden) a.style.setProperty("--crop-y", -hidden * .5 + "px");
+        else if (a.style.getPropertyValue("--crop-y")) a.style.removeProperty("--crop-y");
+      }
+    });
+  }
+
+  // A short, frame-rate-independent filter absorbs wheel steps. There is no
+  // queued momentum: the native scroll offset is always the latest target.
+  function follow(now: number) {
+    frame = 0;
+    const delta = rail.scrollTop - position;
+    const dt = Math.min(48, Math.max(1, now - lastTime));
+    lastTime = now;
+    const instant = reduced || Math.abs(delta) < .2 || rail.closest("[inert]") || rail.classList.contains("dragging");
+    position = instant ? rail.scrollTop : position + delta * (1 - Math.exp(-dt / 19));
+    paint(position);
+    if (!instant) frame = requestAnimationFrame(follow);
+  }
+  function scroll() {
+    if (frame || rail.hasAttribute("data-frozen")) return;
+    lastTime = performance.now() - 12;
+    frame = requestAnimationFrame(follow);
+  }
+  function freeze() {
+    // Stop at the interpolated pose the user actually pressed, even mid-snap.
+    rail.dataset.frozen = "";
+    cancelAnimationFrame(frame);
+    frame = 0;
+    rail.scrollTo({top:position,behavior:"instant"});
+  }
+  function sync() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    position = rail.scrollTop;
+    paint(position);
+  }
+  function resize() {
+    const y = rail.scrollTop;
+    const next = y < run ? y / run * introDistance(rail) : introDistance(rail) + y - run;
+    measure();
+    rail.scrollTop = next;
+    sync();
+  }
+  measure();
+  rail.scrollTop = startAtWork ? run : 0;
+  sync();
+  rail.addEventListener("scroll", scroll);
+  rail.addEventListener("portfolio:sync", sync);
+  rail.addEventListener("portfolio:freeze",freeze);
+  window.addEventListener("resize", resize);
+  return () => {
+    cancelAnimationFrame(frame);
+    rail.removeEventListener("scroll", scroll);
+    rail.removeEventListener("portfolio:sync", sync);
+    rail.removeEventListener("portfolio:freeze",freeze);
+    window.removeEventListener("resize", resize);
+  };
+}
