@@ -212,6 +212,19 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
  const selected=items[Math.min(active,count-1)];
  const scene = selected.slug === poly.slug || galleries[selected.slug] ? selected.slug : "";
  const dark = Boolean(scene);
+ // Match opaque browser chrome to the visible background when it cannot show video.
+ useLayoutEffect(()=>{
+   const theme=document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+   if(!theme || expanded)return;
+   const previous=theme.content;
+   const color=visible || dark ? "#090909" : "#efefee";
+   theme.content=color;
+   document.documentElement.style.setProperty("--archive-edge",color);
+   return ()=>{
+     theme.content=previous;
+     document.documentElement.style.removeProperty("--archive-edge");
+   };
+ },[visible,dark,expanded]);
  const metadata=projects.find(p=>"slug" in p && p.slug===selected.slug);
  useLayoutEffect(()=>bindCards(track.current!,startAtWork.current,!!reducedMotion,
    (i,changed)=>{setActive(i);if(changed)dialTick()},

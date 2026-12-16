@@ -106,3 +106,40 @@
 .portfolio-stage .project-strip nav a {width:min(calc((100vw - 80px) / 12),clamp(30px,5.2vw,84px))}
 .portfolio-stage .project-strip nav a img {min-width:0;min-height:0}
 .portfolio-stage .project-strip nav a[href$="/buccellati-hj-vip-dinner"] img {filter:grayscale(1)}
+
+/* Let the media extend beyond the sticky card viewport on edge-to-edge browsers. */
+html:has(.portfolio-stage[data-expanded=false]),
+html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {
+  background-color:var(--archive-edge,#090909);
+}
+@media (pointer:coarse), (max-width:760px) {
+  .portfolio-scroll .reel-intro {padding-bottom:env(safe-area-inset-bottom,0px)}
+  .portfolio-scroll .reel-intro > video,
+  .portfolio-scroll .reel-intro::after,
+  .portfolio-scroll .project-atmosphere {
+    position:fixed;
+    inset:0 0 auto;
+    width:100%;
+    height:100%;
+    min-height:100lvh;
+    pointer-events:none;
+  }
+  .portfolio-scroll .reel-intro::after {z-index:0}
+  .portfolio-scroll :is(.reel-top,.reel-bottom) {
+    left:max(var(--pad),env(safe-area-inset-left));
+    right:max(var(--pad),env(safe-area-inset-right));
+  }
+  .portfolio-scroll .reel-top {top:calc(var(--pad) + env(safe-area-inset-top))}
+  .portfolio-scroll .reel-bottom {bottom:calc(var(--pad) + env(safe-area-inset-bottom))}
+  .portfolio-scroll .archive-foot {bottom:calc(12px + env(safe-area-inset-bottom))}
+  .folio-nav {
+    padding-top:calc(14px + env(safe-area-inset-top));
+    padding-left:max(14px,env(safe-area-inset-left));
+    padding-right:max(14px,env(safe-area-inset-right));
+  }
+  .portfolio-stage .project-strip {
+    bottom:calc(10px + env(safe-area-inset-bottom));
+    right:max(12px,env(safe-area-inset-right));
+    max-width:calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}

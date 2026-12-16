@@ -9,7 +9,7 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: boolean,
   onFocus: (index: number, changed: boolean) => void, onReel: (visible: boolean) => void, prepare: () => void) {
   const cards = Array.from(rail.querySelectorAll<HTMLAnchorElement>(".vertical-stage a"));
-  let height = 0, width = 0, run = 0, size = 0, peek = 0, stackWidth = 0, gap = 0;
+  let height = 0, width = 0, run = 0, size = 0, peek = 0, stackWidth = 0, gap = 0, safeBottom = 0;
   let frame = 0, lastTime = 0, lastFocus = -1, lastReel: boolean | undefined;
   let position = 0, lastProgress = -1;
   const scale = (n: number) => n === 0 ? 1 : Math.max(.13, .22 - (n - 1) * .045);
@@ -19,6 +19,7 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
     width = rail.clientWidth;
     run = introDistance(rail);
     size = Math.min(width * (width <= 700 ? .65 : .3125), height * .64);
+    safeBottom = parseFloat(getComputedStyle(rail.querySelector(".reel-intro")!).paddingBottom) || 0;
     peek = Math.min(52, height * .058);
     stackWidth = Math.min(size, width * .405, 1.3 * Math.max(120, Math.min(width * .18, 210)));
     gap = Math.min(height * .025, 20);
@@ -70,7 +71,7 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
       const t = clamp(p * (1 - depth * .105 * (1 - p)));
       const unfold = 1 - (1 - t) ** 2 * (1 + .95 * t);
       const startWidth = stackWidth * (1 - .105 * Math.min(i,2));
-      const startTop = i < 3 ? height - peek - i * Math.min(14,peek*.29) : height + 18;
+      const startTop = i < 3 ? height - safeBottom - peek - i * Math.min(14,peek*.29) : height + 18;
       const top = mix(startTop, rest, unfold);
       const k = mix(startWidth, w, unfold) / size;
       // Align all three centres until the narrow archive thumbnails peel away.
@@ -87,7 +88,7 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
       if(a.style.filter!==filter)a.style.filter=filter;
       if(i<3){
         // Keep the full 4:3 card. Centre the artwork within the visible part.
-        const hidden = Math.max(0, size * .75 - (height - top) / k);
+        const hidden = Math.max(0, size * .75 - (height - safeBottom * (1 - unfold) - top) / k);
         if (hidden) a.style.setProperty("--crop-y", -hidden * .5 + "px");
         else if (a.style.getPropertyValue("--crop-y")) a.style.removeProperty("--crop-y");
       }
