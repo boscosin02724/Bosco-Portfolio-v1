@@ -16,7 +16,7 @@ export function MplusProjectPage() {
             <a className="case-back-link" href="/#work">
               <ArrowLeft size={16} /> Back to Work
             </a>
-            <div className="case-hero-copy">
+            <div className="sr-only">
               <p>{caseStudy.category}</p>
               <h1>{caseStudy.title}</h1>
               <div>

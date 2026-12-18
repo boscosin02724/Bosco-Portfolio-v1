@@ -20,22 +20,37 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
 
   root.classList.add("in-flight");
   layer.classList.add("morphing");
-  const end = layer.getBoundingClientRect();
-  const from = rect || new DOMRect(end.width*.85,end.height*.91,48,32);
-  const inset = `inset(${from.top}px ${end.width-from.right}px ${end.height-from.bottom}px ${from.left}px)`;
-  const mask = animate(layer,[{clipPath:inset},{clipPath:"inset(0px 0px 0px 0px)"}]);
+  const viewport = layer.getBoundingClientRect();
+  const end = media?.getBoundingClientRect() ?? viewport;
+  const card = rect || new DOMRect(viewport.width*.85,viewport.height*.91,48,32);
+  // A short cover can end above the original card. Move the page with
+  // the card so the expanding image stays inside its cover throughout.
+  const shift = Math.max(0,card.bottom-end.height);
+  const from = new DOMRect(card.left,card.top-shift,card.width,card.height);
+  const inset = `inset(${from.top}px ${viewport.width-from.right}px ${viewport.height-from.bottom}px ${from.left}px)`;
+  const mask = animate(layer,[
+    {clipPath:inset,transform:`translateY(${shift}px)`},
+    {clipPath:"inset(0px 0px 0px 0px)",transform:"translateY(0px)"}
+  ]);
   // Hand off all cards to their strip counterparts in the same frame.
   const fade = [{opacity:1},{opacity:0,offset:.7},{opacity:0}];
   rail.querySelectorAll(".index-title,.index-meta,.archive-foot,.folio-nav").forEach(node=>animate(node,fade));
   const geometry = (node: Media, w: number, h: number) => {
-    const at = (box: DOMRect) => {
+    // Match the final CSS crop, including any space above and below the photo.
+    const style = getComputedStyle(node);
+    const top = parseFloat(style.paddingTop);
+    const height = end.height - top - parseFloat(style.paddingBottom);
+    const position = style.objectPosition.split(" ");
+    const at = (box: DOMRect, xAlign = .5, yAlign = .5) => {
       const scale = Math.max(box.width/w,box.height/h);
-      const x = box.left+(box.width-w*scale)/2;
-      const y = box.top+(box.height-h*scale)/2;
-      return {transformOrigin:"0 0",objectFit:"fill",
-        transform:`translate3d(${x}px,${y}px,0) scale(${w*scale/end.width},${h*scale/end.height})`};
+      const x = box.left+(box.width-w*scale)*xAlign;
+      const y = box.top+(box.height-h*scale)*yAlign-top;
+      return {transformOrigin:`0 ${top}px`,objectFit:"fill",
+        transform:`translate3d(${x}px,${y}px,0) scale(${w*scale/end.width},${h*scale/height})`};
     };
-    animate(node,[at(from),at(end)]);
+    const target = new DOMRect(end.left,end.top+top,end.width,height);
+    const align = (value:string) => value?.endsWith("%") ? parseFloat(value)/100 : .5;
+    animate(node,[at(from),at(target,align(position[0]),align(position[1]))]);
   };
   let preview: HTMLElement | undefined;
   if(media){
@@ -96,7 +111,7 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
       const selected=card===origin;
       const sx=selected ? 1.22 : start.width/target.width;
       const sy=selected ? 1.22 : start.height/target.height;
-      const distance=Math.abs(start.top+start.height/2-end.height/2);
+      const distance=Math.abs(start.top+start.height/2-viewport.height/2);
       const blur=Math.min(4,Math.max(0,(distance-90)/70));
       const easing=`cubic-bezier(${.46+i*.015},.01,.12,1)`;
       animate(tile,[

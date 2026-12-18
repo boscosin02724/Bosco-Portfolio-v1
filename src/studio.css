@@ -224,3 +224,42 @@
   vertical-align:-.13em;
   stroke-width:1.65;
 }
+
+/* Keep the photographed lettering visible on narrow screens. */
+.detail-layer .mplus-case .case-hero > img {
+  object-position:64% 50%;
+  padding-block:max(0px, 50dvh - 58vw);
+  mask-image:linear-gradient(transparent,black 16%,black 84%,transparent);
+  mask-origin:content-box;
+  mask-clip:content-box;
+}
+
+@media (max-width:760px) and (orientation:portrait) {
+  .portfolio-stage .detail-layer .case-hero,
+  .portfolio-stage .detail-layer .case-hero > :is(img,video) {
+    height:100vw;
+    min-height:0;
+  }
+  .detail-layer .mplus-case .case-hero > img {padding-block:0;mask-image:none}
+  .portfolio-stage .detail-layer .case-hero .case-hero-overlay {padding-block:60px}
+  .detail-layer .case-back-link {top:calc(54px + env(safe-area-inset-top))}
+  .portfolio-stage .detail-layer .case-hero-copy h1 {
+    font-size:clamp(24px,7.5vw,40px);
+    margin:0 auto;
+  }
+}
+@media (max-width:760px) and (orientation:portrait) {
+  .detail-layer .case-hero-copy h1 {text-shadow:0 1px 8px #000a}
+  .portfolio-stage:not(.in-flight) .project-strip[data-top=true]::before {
+    content:"";
+    position:absolute;
+    inset:-42px -100vw -100px;
+    pointer-events:none;
+    z-index:-1;
+    background:linear-gradient(transparent,#fff 48px);
+  }
+  .portfolio-stage:has(.detail-layer:not([hidden]) .animation-page) .project-strip[data-top=true]::before {
+    background:linear-gradient(transparent,#080808 48px);
+  }
+  .project-strip[data-top=true] nav a[aria-current] {outline-color:#ff6a21}
+}

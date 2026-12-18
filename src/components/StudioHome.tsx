@@ -8,7 +8,7 @@ import { bindRebound } from "./rebound";
 import { bindCards, introDistance, stride } from "./portfolioMotion";
 import { ReelIntro } from "./ReelIntro";
 import { useCallback, useRef, useEffect, useLayoutEffect, useState } from "react";
-import { projects } from "../data/portfolio";
+import { projects, mplusCaseStudy } from "../data/portfolio";
 
 
 const dinnerPhoto=(id:string)=>new URL(`../media/dinner/AND_${id}.jpg`,import.meta.url).href;
@@ -37,7 +37,8 @@ export function DinnerPage(){
     </section>
   </main><StudioFooter/></div>;
 }
-export const work = [...projects.filter(p => "slug" in p), {name:"Vividly Hong Kong by Hong Kong Design Centre",slug:"vividly-hong-kong",image:""},dinner,poly,{name:"TIFFANY & CO. MACAU 2027 EXHIBITION Concept Design",slug:"tiffany-macau-2027",image:"/projects/tiffany/1.webp"},{name:"Social Media Post Design",slug:"social-media-post-design",image:""}];
+const [bosideng,hahalulu,mplus,...remaining] = projects.filter(p => "slug" in p);
+export const work = [bosideng,mplus,dinner,hahalulu,...remaining, {name:"Vividly Hong Kong by Hong Kong Design Centre",slug:"vividly-hong-kong",image:""},poly,{name:"TIFFANY & CO. MACAU 2027 EXHIBITION Concept Design",slug:"tiffany-macau-2027",image:"/projects/tiffany/1.webp"},{name:"Social Media Post Design",slug:"social-media-post-design",image:""}];
 const vividMedia="/projects/vividly/";
 const motionKV=vividMedia+"motion-kv.mp4";
 export const previews:Record<string,string>={"social-media-post-design":new URL("../media/hkdi-igshowreel.mp4",import.meta.url).href,"3d-animation":new URL("../media/loop-new.mp4",import.meta.url).href,"vividly-hong-kong":motionKV,[poly.slug]:new URL("../media/poly-mgm.mp4",import.meta.url).href};
@@ -64,7 +65,7 @@ export function VividlyPage(){
     <CaseNav/>
     <main>
       <div className="case-hero-copy vivid-title">
-        <p>Selected work / 07</p>
+        <p>Selected work / 08</p>
         <h1>Vividly Hong Kong <small>by Hong Kong Design Centre</small></h1>
       </div>
       <section className="case-overview" aria-label="Project overview">
@@ -113,20 +114,31 @@ function Clip({src,playing,poster}:{src:string;playing:boolean;poster:string}){
   },[playing,src]);
   return <video ref={ref} src={src} poster={poster} muted loop playsInline preload="none"/>;
 }
-const categories=[[1,3],[2],[2,3],[2,4],[3],[4],[4,3],[2,3],[1,4],[1],[3,4]];
+const categories: Record<string,number[]> = {
+  [bosideng.slug]:[1,3],
+  [mplus.slug]:[2,3],
+  [dinner.slug]:[2,3],
+  [hahalulu.slug]:[2],
+  "dj-snake-live-in-hong-kong":[2,4],
+  "french-may-monalisa-merch":[3],
+  "3d-animation":[4],
+  "vividly-hong-kong":[4,3],
+  [poly.slug]:[1,4],
+  "tiffany-macau-2027":[1],
+  "social-media-post-design":[3,4]
+};
 const number=(i:number)=>String(i+1).padStart(2,"0");
 const frenchMay=new URL("../media/french-may-merch.png",import.meta.url).href;
 export function cover(p:typeof work[number]){
   if(p.slug==="french-may-monalisa-merch")return frenchMay;
   if(p.slug.startsWith("bosideng"))return "/projects/bosideng/runway-preview.jpg";
-  if(p.slug==="mplus-gala")return new URL("../media/mplus-gala.jpg",import.meta.url).href;
+  if(p.slug===mplusCaseStudy.slug)return mplusCaseStudy.cover;
   return p.image;
 }
 const photographicArt = { name: "Photographic Art", slug: "photographic-art", image: new URL("../media/photographic-art.jpg", import.meta.url).href };
 const posters: Record<string,string> = {
   "bosideng-50th-anniversary-exhibition":"runway-preview",
   "hahalulu-mgm-macau":"hahalulu",
-  "mplus-gala":"mplus-gala",
   "dj-snake-live-in-hong-kong":"dj-snake",
   "french-may-monalisa-merch":"french-may-merch",
   "3d-animation":"loop-new",
@@ -200,7 +212,7 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    window.addEventListener("portfolio:filter",sync);
    return ()=>window.removeEventListener("portfolio:filter",sync);
  },[]);
- const items=filter ? work.filter((_,i)=>categories[i].includes(filter)) : [...work, photographicArt];
+ const items=filter ? work.filter(p=>categories[p.slug].includes(filter)) : [...work, photographicArt];
  const [active,setActive]=useState(0);
  const reducedMotion = useReducedMotion();
  const track=useRef<HTMLDivElement>(null);
@@ -351,7 +363,7 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    }}>
    {!loadMedia && i>=3?null:previews[p.slug]?<Clip poster={posterFor(p)} src={p.slug===poly.slug?polyLogo:previews[p.slug]} playing={i===active && !visible && !expanded && !reducedMotion}/>:<img src={posterFor(p)} alt="" loading="eager" onError={e=>{const original=cover(p);if(original && e.currentTarget.getAttribute("src")!==original)e.currentTarget.src=original}}/>}</a>)}
    </div>
- <div className="index-meta"><span>{metadata?.year}</span>{selected===photographicArt ? "Photography" : metadata?.category?.split(" / ")[0] || categories[work.indexOf(selected)].map(i=>groups[i]).join(" / ")}</div>
+ <div className="index-meta"><span>{metadata?.year}</span>{selected===photographicArt ? "Photography" : metadata?.category?.split(" / ")[0] || categories[selected.slug].map(i=>groups[i]).join(" / ")}</div>
  <div className="index-title"><span>{number(active%count)} / {number(count-1)}</span>{selected.name}</div>
  <footer className="archive-foot"><span>© Bosco Sin</span><div><button data-dial-toggle aria-label="Dial sound" aria-pressed={ready&&!muted} onClick={toggleSound}>{muted?"Sound off":ready?"Sound on":"Enable sound"}</button>{count>1&&<><button aria-label="Previous project" onClick={()=>step(-1)}><ArrowUp className="folio-icon" aria-hidden="true" /></button></>}{number(active)} / {number(count-1)}{count>1&&<button disabled={active===count-1} aria-label="Next project" onClick={()=>step(1)}><ArrowDown className="folio-icon" aria-hidden="true" /></button>}</div></footer>
  </section>
@@ -383,10 +395,13 @@ function Atmosphere({scene,expanded}:{scene:string;expanded:boolean}){
 export function ProjectStrip({ pathname }: { pathname: string }) {
   const [atTop,setAtTop]=useState(true);
   const home=()=>navigateToPortfolio(history.state?.portfolioUrl || "/");
-  const more=()=>window.scrollBy({top:innerHeight,behavior:"smooth"});
+  const coverHeight=()=>document.querySelector<HTMLElement>(
+    ".detail-layer:not([hidden],.outgoing) .case-hero"
+  )?.offsetHeight || innerHeight;
+  const more=()=>window.scrollTo({top:coverHeight(),behavior:"smooth"});
   useEffect(()=>{
     let start:number|null=null;
-    const scroll=()=>setAtTop(scrollY<innerHeight*.45);
+    const scroll=()=>setAtTop(scrollY<coverHeight()*.45);
     const atCover=()=>scrollY<=3 && !document.querySelector(".detail-layer.outgoing:not([hidden]),.portfolio-stage.in-flight");
     const wheel=(e:WheelEvent)=>{
       if(e.ctrlKey||e.metaKey||e.deltaY>=0||Math.abs(e.deltaX)>-e.deltaY||

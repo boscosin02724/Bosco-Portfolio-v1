@@ -1,5 +1,6 @@
 import { ArrowDown, RotateCw } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { ReelCounter, useReelProgress } from "./ReelCounter";
+import { useCallback, useEffect, useRef, useState } from "react";
 import "./reel-intro.css";
 
 export function ReelIntro({visible, enter}: {
@@ -15,7 +16,10 @@ export function ReelIntro({visible, enter}: {
   const [playing, setPlaying] = useState(false);
   const [paused, setPaused] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-  const ready = status === "ready";
+  const [complete,setComplete] = useState(false);
+  const finish = useCallback(()=>setComplete(true),[]);
+  const shown = useReelProgress(progress,visible && status!=="error" && !complete,finish);
+  const ready = status === "ready" && (complete || matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   useEffect(() => {
     if (!visible || status !== "loading") return;
@@ -85,16 +89,30 @@ export function ReelIntro({visible, enter}: {
       <button onClick={()=>setPaused(playing)}>{playing ? "pause" : "play"}</button>
     </div>
     <div className="reel-loader" data-ready={ready} inert={ready}>
-      <div className="reel-top"><span>Bosco Sin</span><small>Showreel</small></div>
       <div className="reel-meter">
         {status==="error" ? <button onClick={()=>{setProgress(0);setStatus("loading");retry(n=>n+1)}}>Retry <RotateCw className="folio-icon" aria-hidden="true" /></button> :
-        <span role="progressbar" aria-label="Loading showreel" aria-valuenow={progress}>{progress}<sup>%</sup></span>}
+        <ReelCounter value={complete ? 100 : shown}/>}
       </div>
       <div className="reel-bottom">
         <span>{status==="error" ? "Video unavailable" : "Loading reel"}</span>
         <button onClick={enter}>Skip to projects <ArrowDown className="folio-icon" aria-hidden="true" /></button>
       </div>
-      <i style={{transform:"scaleX("+progress/100+")"}}/>
+      {status!=="error" && <LoadingBar value={complete ? 100 : shown}/>}
     </div>
   </section>;
+}
+
+// Three staggered rows settle into a solid strip behind the moving edge.
+function LoadingBar({value}:{value:number}) {
+  return <div className="reel-blocks" aria-hidden="true">
+    {Array.from({length:40},(_,i)=>{
+      const filled=(i+1)*2.5<=value;
+      return <span key={i} data-filled={filled}>
+        {[0,1,2].map(row=><i key={row} style={{
+          transitionDelay:filled ? (i%10)*16+((i*7+row*5)%11)*9+"ms" : "0ms",
+          animationDelay:-((i*17+row*29)%47)*31+"ms"
+        }}/>)}
+      </span>;
+    })}
+  </div>;
 }

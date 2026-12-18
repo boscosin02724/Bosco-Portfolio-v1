@@ -325,7 +325,7 @@ export const mplusCaseStudy = {
   category: "Gala Event / Visual Identity / Spatial Design",
   year: "2026",
   role: "Spatial Concept / Visitor Journey / 3D Visualization",
-  cover: "/projects/mplus/cover.webp",
+  cover: "/projects/mplus/gala-sign.jpg",
   overview:
     "A sophisticated gala event design proposal for M+, shaping an immersive guest experience around contemporary culture, hospitality and spatial storytelling.",
   description:
