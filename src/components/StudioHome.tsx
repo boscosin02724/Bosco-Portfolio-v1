@@ -206,12 +206,16 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    tone.start(t); tone.stop(t+.03);
  }
  const initial=Number(new URLSearchParams(location.search).get("category"));
- const [filter,setFilter]=useState(Number.isInteger(initial)&&Number.isInteger(initial)&&initial>=0&&initial<=4?initial:0);
+ const [filter,setFilter]=useState(Number.isInteger(initial)&&initial>=0&&initial<=4?initial:0);
+ const [revision,refreshCards]=useState(()=>
+   location.pathname==="/" && (location.hash==="#work" || new URLSearchParams(location.search).has("category")) ? 1 : 0
+ );
  useEffect(()=>{
-   const sync=()=>{startAtWork.current=true;const value=Number(new URLSearchParams(location.search).get("category"));setFilter(Number.isInteger(value)&&value>=0&&value<=4?value:0);setActive(0)};
+   const sync=()=>{startAtWork.current=true;const value=Number(new URLSearchParams(location.search).get("category"));setFilter(Number.isInteger(value)&&value>=0&&value<=4?value:0);setActive(0);refreshCards(n=>n+1)};
    window.addEventListener("portfolio:filter",sync);
    return ()=>window.removeEventListener("portfolio:filter",sync);
  },[]);
+ const exit=useRef<Animation|null>(null);
  const items=filter ? work.filter(p=>categories[p.slug].includes(filter)) : [...work, photographicArt];
  const [active,setActive]=useState(0);
  const reducedMotion = useReducedMotion();
@@ -246,7 +250,52 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
  useLayoutEffect(()=>bindCards(track.current!,startAtWork.current,!!reducedMotion,
    (i,changed)=>{setActive(i);if(changed)dialTick()},
    setVisible,prepared
- ),[count,filter,reducedMotion,prepared]);
+ ),[count,filter,reducedMotion,prepared,revision]);
+ useLayoutEffect(()=>{
+   if(!revision || reducedMotion)return;
+   const rail=track.current!;
+   const nodes=rail.querySelectorAll(".vertical-stage a,.index-title,.index-meta");
+   // Separate translate/scale keep the scroll driver's transform intact.
+   const entries=Array.from(nodes,(node,i)=>node.animate([
+     {opacity:0,translate:"0 44px",scale:".84"},
+     {opacity:1,translate:"0 0",scale:"1"}
+   ],{duration:540,delay:Math.min(i,5)*48,fill:"backwards",easing:"cubic-bezier(.16,1,.3,1)"}));
+   const stop=()=>entries.forEach(animation=>animation.cancel());
+   rail.addEventListener("portfolio:freeze",stop);
+   return ()=>{stop();rail.removeEventListener("portfolio:freeze",stop)};
+ },[revision,reducedMotion]);
+ const cancelExit=useCallback(()=>{
+   exit.current?.cancel();
+   exit.current=null;
+ },[]);
+ useEffect(()=>{
+   const rail=track.current!;
+   rail.addEventListener("portfolio:freeze",cancelExit);
+   window.addEventListener("portfolio:filter",cancelExit);
+   return ()=>{
+     cancelExit();
+     rail.removeEventListener("portfolio:freeze",cancelExit);
+     window.removeEventListener("portfolio:filter",cancelExit);
+   };
+ },[cancelExit]);
+ async function chooseCategory(i:number){
+   cancelExit();
+   const rail=track.current!;
+   if(!reducedMotion && !visible){
+     const leaving=rail.querySelector(".vertical-stage")!.animate([
+       {opacity:1,translate:"0 0"},{opacity:0,translate:"0 -32px"}
+     ],{duration:170,fill:"forwards",easing:"cubic-bezier(.55,0,.8,.4)"});
+     exit.current=leaving;
+     try {await leaving.finished} catch {return}
+     if(exit.current!==leaving)return;
+     cancelExit();
+   }
+   startAtWork.current=true;
+   history.replaceState(null,"","/?category="+i);
+   setFilter(i);
+   setActive(0);
+   refreshCards(n=>n+1);
+ }
  const go=useCallback((index:number)=>{
    const el=track.current!;
    el.scrollTo({top:index<0?0:introDistance(el)+Math.min(index,count-1)*stride,
@@ -338,11 +387,12 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    const link=(e.target as Element).closest<HTMLAnchorElement>("nav.folio-nav a");
    if(link?.pathname==="/" && !link.search){
      e.preventDefault();
+     cancelExit();
      go(link.hash==="#work"?0:-1);
    }
  }} data-lenis-prevent>
  <div className="portfolio-viewport">
- <CaseNav filter={filter} choose={i=>{startAtWork.current=true;go(0);setFilter(i);setActive(0);history.replaceState(null,"","/?category="+i)}}/>
+ <CaseNav filter={filter} choose={chooseCategory}/>
  <ReelIntro visible={visible && !expanded} enter={()=>go(0)}/>
  <section className={dark?"archive-home vertical-index night":"archive-home vertical-index"} aria-label="Projects">
  <div className="project-atmosphere">

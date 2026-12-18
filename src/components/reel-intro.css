@@ -82,7 +82,7 @@
 .reel-intro> .reel-bottom button:first-of-type {position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}
 .reel-intro :is(button,a):hover {text-decoration:underline;text-underline-offset:4px}
 .reel-loader {
-  --grid-line:rgb(255 255 255 / 25%);
+  --grid-line:rgb(255 255 255 / 16%);
   background-color:#000;
   background-image:
     linear-gradient(to right,var(--grid-line) 1px,transparent 1px),
