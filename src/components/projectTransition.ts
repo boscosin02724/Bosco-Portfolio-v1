@@ -23,41 +23,39 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
   const viewport = layer.getBoundingClientRect();
   const end = media?.getBoundingClientRect() ?? viewport;
   const card = rect || new DOMRect(viewport.width*.85,viewport.height*.91,48,32);
-  // A short cover can end above the original card. Move the page with
-  // the card so the expanding image stays inside its cover throughout.
-  const shift = Math.max(0,card.bottom-end.height);
-  const from = new DOMRect(card.left,card.top-shift,card.width,card.height);
-  const inset = `inset(${from.top}px ${viewport.width-from.right}px ${viewport.height-from.bottom}px ${from.left}px)`;
+  // Move the whole page from the card's top edge. The hero and the
+  // page mask grow together, so details come in below a short mobile cover.
+  const inset = `inset(0px ${viewport.width-card.right}px ${viewport.height-card.height}px ${card.left}px round 2.5px)`;
   const mask = animate(layer,[
-    {clipPath:inset,transform:`translateY(${shift}px)`},
-    {clipPath:"inset(0px 0px 0px 0px)",transform:"translateY(0px)"}
+    {clipPath:inset,transform:`translateY(${card.top}px)`},
+    {clipPath:"inset(0px 0px 0px 0px round 0px)",transform:"translateY(0px)"}
   ]);
-  // Hand off all cards to their strip counterparts in the same frame.
   const fade = [{opacity:1},{opacity:0,offset:.7},{opacity:0}];
   rail.querySelectorAll(".index-title,.index-meta,.archive-foot,.folio-nav").forEach(node=>animate(node,fade));
-  const geometry = (node: Media, w: number, h: number) => {
-    // Match the final CSS crop, including any space above and below the photo.
-    const style = getComputedStyle(node);
-    const top = parseFloat(style.paddingTop);
-    const height = end.height - top - parseFloat(style.paddingBottom);
-    const position = style.objectPosition.split(" ");
-    const at = (box: DOMRect, xAlign = .5, yAlign = .5) => {
-      const scale = Math.max(box.width/w,box.height/h);
-      const x = box.left+(box.width-w*scale)*xAlign;
-      const y = box.top+(box.height-h*scale)*yAlign-top;
-      return {transformOrigin:`0 ${top}px`,objectFit:"fill",
-        transform:`translate3d(${x}px,${y}px,0) scale(${w*scale/end.width},${h*scale/height})`};
-    };
-    const target = new DOMRect(end.left,end.top+top,end.width,height);
-    const align = (value:string) => value?.endsWith("%") ? parseFloat(value)/100 : .5;
-    animate(node,[at(from),at(target,align(position[0]),align(position[1]))]);
-  };
+  const box=(b:DOMRect)=>({
+    width:b.width+"px",height:b.height+"px",
+    transform:`translate3d(${b.left}px,${b.top}px,0)`
+  });
   let preview: HTMLElement | undefined;
   if(media){
-    const [w,h] = media instanceof HTMLImageElement ?
-      [media.naturalWidth,media.naturalHeight] : [media.videoWidth,media.videoHeight];
-    if(w && h) geometry(media,w,h);
-    animate(media,[{opacity:1},{opacity:getComputedStyle(media).opacity}]);
+    const hero=media.parentElement!;
+    const style=getComputedStyle(media);
+    const position=style.objectPosition;
+    const padding=style.paddingTop;
+    const opacity=style.opacity;
+    // Reveal any edge gradient gradually, starting outside the card crop.
+    if(style.maskImage!=="none"){
+      animate(media,[
+        {maskSize:"100% 150%",maskPosition:"center"},
+        {maskSize:"100% 100%",maskPosition:"center"}
+      ]);
+    }
+    // Resize the crop, never the image's aspect ratio.
+    animate(hero,[{height:card.height+"px"},{height:end.height+"px"}]);
+    animate(media,[
+      {width:card.width+"px",transform:`translateX(${card.left}px)`,objectPosition:"50% 50%",paddingBlock:"0px",opacity:1},
+      {width:end.width+"px",transform:"translateX(0px)",objectPosition:position,paddingBlock:padding,opacity}
+    ]);
     if(thumb instanceof HTMLVideoElement && media instanceof HTMLVideoElement && thumb.src===media.src){
       const [playing,joining]=closing ? [media,thumb] : [thumb,media];
       if(joining.readyState>=1 && Math.abs(joining.currentTime-playing.currentTime)>.045)
@@ -75,50 +73,60 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
         canvas.width=thumb.videoWidth;canvas.height=thumb.videoHeight;
         canvas.getContext("2d")?.drawImage(thumb,0,0);
         preview=canvas;
+      }else if(thumb instanceof HTMLVideoElement && thumb.poster){
+        const poster=new Image();
+        poster.src=thumb.poster;
+        preview=poster;
       }
       if(preview){
         preview.style.cssText+=";position:absolute;object-fit:cover;max-width:none;pointer-events:none";
-        layer.append(preview);
-        const box=(b:DOMRect)=>({left:b.left+"px",top:b.top+"px",width:b.width+"px",height:b.height+"px"});
-        animate(preview,[box(from),box(end)]);
+        preview.style.cssText+=";inset:0 auto auto 0;z-index:1";
+        hero.append(preview);
+        animate(preview,[box(new DOMRect(card.left,0,card.width,card.height)),box(end)]);
         animate(preview,[{opacity:1},{opacity:1,offset:.12},{opacity:0,offset:.68},{opacity:0}],"ease-in-out");
       }
     }
   }
   const reveal=[{opacity:0},{opacity:0,offset:.46},{opacity:1}];
   layer.querySelectorAll(".case-hero-overlay,.folio-nav").forEach(node=>animate(node,reveal,"linear"));
+  // The scroll engine is the only writer of gallery transforms. Fly a
+  // single cropped poster between each pair of stationary endpoints.
+  const bridge=document.createElement("div");
+  bridge.className="project-flights";
+  bridge.setAttribute("aria-hidden","true");
   if(strip){
     const actions=strip.querySelector(".project-strip-actions");
     if(actions) animate(actions,reveal,"linear");
     const cards = new Map(Array.from(rail.querySelectorAll<HTMLAnchorElement>(".vertical-stage a"),
       card=>[card.href,card] as const));
-    // Measure before animating. Cards outside the viewport travel in from their
-    // actual positions too. Only items excluded by a category lack a source.
     const flights=Array.from(strip.querySelectorAll<HTMLAnchorElement>("nav a"),tile=>{
-      const card=cards.get(tile.href);
-      return {tile,card,start:card?.getBoundingClientRect(),target:tile.getBoundingClientRect()};
+      const source=cards.get(tile.href);
+      const start=source?.getBoundingClientRect();
+      const target=tile.getBoundingClientRect();
+      const poster=tile.querySelector("img");
+      const scale=source && start ? start.width/source.offsetWidth : 1;
+      const blur=parseFloat(source?.style.filter.match(/[0-9.]+/)?.[0] ?? "0")*scale;
+      return {tile,source,start,target,poster,scale,blur};
     });
-    flights.forEach(({tile,card,start,target},i)=>{
+    root.append(bridge);
+    flights.forEach(({tile,source,start,target,poster,scale,blur},i)=>{
       const opacity=tile.hasAttribute("aria-current")?1:.72;
-      if(!start || !target.width || !target.height){
-        animate(tile,[{opacity:0,transform:"translateY(16px) scale(.6)"},{opacity,transform:"none"}]);
+      if(!source || source.style.visibility==="hidden" || source===origin || !start || start.bottom < 0 || start.top > viewport.height || !target.width || !poster || !duration){
+        animate(tile,[{opacity:0,transform:"translateY(12px)"},{opacity:0,offset:.4},{opacity,transform:"none"}]);
         return;
       }
-      const dx=start.left-target.left+(start.width-target.width)/2;
-      const dy=start.top-target.top+(start.height-target.height)/2;
-      // The selected image is already expanding in the hero. Its strip copy
-      // leaves from the same centre at thumbnail scale, avoiding a double cover.
-      const selected=card===origin;
-      const sx=selected ? 1.22 : start.width/target.width;
-      const sy=selected ? 1.22 : start.height/target.height;
-      const distance=Math.abs(start.top+start.height/2-viewport.height/2);
-      const blur=Math.min(4,Math.max(0,(distance-90)/70));
+      const image=poster.cloneNode(false) as HTMLImageElement;
+      bridge.append(image);
       const easing=`cubic-bezier(${.46+i*.015},.01,.12,1)`;
-      animate(tile,[
-        {transform:`translate3d(${dx}px,${dy}px,0) scale(${sx},${sy})`,
-         opacity:selected?0:1,filter:`blur(${blur/sx}px)`},
-        {opacity:selected ? .65 : .84,offset:.42},
-        {transform:"translate3d(0,0,0) scale(1,1)",opacity,filter:"blur(0px)"}
+      const gray=source.pathname.endsWith("/buccellati-hj-vip-dinner")?"grayscale(1) ":"";
+      // Hold still at both ends while handing off the same pixels.
+      animate(source,[{opacity:1},{opacity:1,offset:.032},{opacity:0,offset:.035},{opacity:0}],easing);
+      animate(tile,[{opacity:0},{opacity:0,offset:.97},{opacity}],easing);
+      animate(image,[
+        {...box(start),opacity:0,borderRadius:2.5*scale+"px",filter:gray+"blur("+blur+"px)"},
+        {...box(start),opacity:1,offset:.035},
+        {...box(target),opacity,offset:.97},
+        {...box(target),opacity:0,borderRadius:"1px",filter:gray+"blur(0px)"}
       ],easing);
     });
   }
@@ -128,6 +136,7 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
     dispose: ()=>{
       animations.forEach(a=>a.cancel());
 
+      bridge.remove();
       preview?.remove();
       layer.classList.remove("morphing");
       root.classList.remove("in-flight");

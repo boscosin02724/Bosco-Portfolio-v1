@@ -6,7 +6,7 @@ import { build } from "vite";
 const source = resolve("public");
 const output = resolve("dist");
 await build({build:{copyPublicDir:false}});
-const excluded = new Set(["bo-desktop.mp4","bo-mobile.mp4","storytelling","thumbnails",
+const excluded = new Set(["reel-1080.mp4","reel-desktop.mp4","bo-desktop.mp4","bo-mobile.mp4","storytelling","thumbnails",
   "fonts/tt-mussels-trial-demibold.otf","brands/sources.json","brands/additional-sources.json"]);
 await cp(source, output, {
   recursive:true,

@@ -4,13 +4,14 @@
   font:500 clamp(15px,1.1vw,20px)/1.2 var(--font-sans);
 }
 .vertical-scroll.portfolio-scroll {position:fixed;inset:0;overscroll-behavior:none}
-.portfolio-viewport {position:sticky;top:0;height:100%;overflow:hidden;isolation:isolate}
+.portfolio-viewport {position:sticky;top:0;height:100%;overflow:clip;isolation:isolate}
 .portfolio-viewport > .archive-home.vertical-index {
   position:absolute;inset:0;pointer-events:none;background:transparent;
 }
-.project-atmosphere {position:absolute;inset:0;isolation:isolate;background:#efefee;opacity:var(--backdrop,0);transition:background-color 1.35s ease}
+.project-atmosphere {position:absolute;inset:0;isolation:isolate;background:#efefee;opacity:var(--backdrop,0);transition:background-color .55s ease}
 .night .project-atmosphere {background:#090909}
-.portfolio-scroll .vertical-stage {position:absolute;inset:0}
+/* Clip the stack without creating another scroll container on focus. */
+.portfolio-scroll .vertical-stage {position:absolute;inset:0;overflow:clip}
 .portfolio-scroll .archive-foot {pointer-events:auto}
 .portfolio-scroll:not(.show-details) :is(.archive-foot,.index-title,.index-meta) {visibility:hidden;pointer-events:none}
 .portfolio-scroll:not(.at-reel) .reel-loader {display:none}
@@ -40,7 +41,10 @@
 .portfolio-scroll .vertical-stage a:nth-child(2) {z-index:2}
 .portfolio-scroll .vertical-stage a:nth-child(3) {z-index:1}
 .portfolio-scroll .vertical-stage :is(img,video) {
-  pointer-events:none;transform:translate3d(0,var(--crop-y,0px),0);
+  pointer-events:none;
+}
+.portfolio-scroll .vertical-stage a:nth-child(-n+3) :is(img,video) {
+  transform:var(--crop-transform,none);
 }
 .portfolio-scroll.dragging, .portfolio-scroll.dragging .vertical-stage a {cursor:grabbing}
 .portfolio-scroll .vertical-index :is(.index-title,.index-meta,.archive-foot) {opacity:var(--details,0);animation:none}
@@ -137,10 +141,25 @@
 .portfolio-stage .detail-layer .case-hero,
 .portfolio-stage .detail-layer .case-hero > :is(img,video) {height:100%;height:100dvh}
 .portfolio-stage .detail-layer .case-hero-copy {animation:none}
+.portfolio-stage .detail-layer.morphing .case-hero > :is(img,video,canvas) {
+  height:100%;
+  object-fit:cover;
+  max-width:none;
+  transition:none;
+}
+.project-flights {
+  position:fixed;inset:0;z-index:96;pointer-events:none;contain:strict;
+}
+.project-flights img {
+  position:absolute;top:0;left:0;object-fit:cover;max-width:none;
+  will-change:transform,opacity;
+}
 .portfolio-stage.in-flight .project-strip nav {overflow:visible}
 .portfolio-stage.in-flight .project-strip nav a {transition:none}
 
-.portfolio-stage.in-flight .vertical-stage {visibility:hidden}
+.portfolio-scroll .vertical-stage a {border-radius:2.5px}
+.portfolio-stage .project-strip nav a {border-radius:1px}
+.portfolio-stage.in-flight .project-strip nav a:hover {transform:none}
 .portfolio-stage.in-flight .project-strip nav a {pointer-events:none;outline:none;will-change:transform}
 .portfolio-stage .project-strip nav a {width:min(calc((100vw - 80px) / 12),clamp(30px,5.2vw,84px))}
 .portfolio-stage .project-strip nav a img {min-width:0;min-height:0}

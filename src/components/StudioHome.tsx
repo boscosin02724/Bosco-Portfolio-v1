@@ -6,8 +6,8 @@ import { openProject, navigateToPortfolio } from "./openProject";
 import { CaseNav, groups } from "./CaseNav";
 import { bindRebound } from "./rebound";
 import { bindCards, introDistance, stride } from "./portfolioMotion";
-import { ReelIntro } from "./ReelIntro";
-import { useCallback, useRef, useEffect, useLayoutEffect, useState } from "react";
+import { ReelIntro as Reel } from "./ReelIntro";
+import { memo, useCallback, useRef, useEffect, useLayoutEffect, useState } from "react";
 import { projects, mplusCaseStudy } from "../data/portfolio";
 
 
@@ -41,7 +41,7 @@ const [bosideng,hahalulu,mplus,...remaining] = projects.filter(p => "slug" in p)
 export const work = [bosideng,mplus,dinner,hahalulu,...remaining, {name:"Vividly Hong Kong by Hong Kong Design Centre",slug:"vividly-hong-kong",image:""},poly,{name:"TIFFANY & CO. MACAU 2027 EXHIBITION Concept Design",slug:"tiffany-macau-2027",image:"/projects/tiffany/1.webp"},{name:"Social Media Post Design",slug:"social-media-post-design",image:""}];
 const vividMedia="/projects/vividly/";
 const motionKV=vividMedia+"motion-kv.mp4";
-export const previews:Record<string,string>={"social-media-post-design":new URL("../media/hkdi-igshowreel.mp4",import.meta.url).href,"3d-animation":new URL("../media/loop-new.mp4",import.meta.url).href,"vividly-hong-kong":motionKV,[poly.slug]:new URL("../media/poly-mgm.mp4",import.meta.url).href};
+export const previews:Record<string,string>={"social-media-post-design":new URL("../media/hkdi-igshowreel.mp4",import.meta.url).href,"3d-animation":"/thumbs/animation-crt.mp4","vividly-hong-kong":motionKV,[poly.slug]:new URL("../media/poly-mgm.mp4",import.meta.url).href};
 const film=vividMedia+"full.mp4";
 
 const linkedin = "https://www.linkedin.com/in/bosco-wing-pong-sin-51201b309";
@@ -103,6 +103,8 @@ export function PolyPage(){
   return <div className="vividly-page poly-page"><CaseNav/><main><div className="case-hero-copy vivid-title"><p>Selected work</p><h1>Poly MGM Museum <small>Luminous Brilliance</small></h1></div><video src={polyFilm} controls playsInline preload="metadata" aria-label="Poly MGM Museum Luminous Brilliance"/><a href="/"><ArrowLeft className="folio-icon" aria-hidden="true" /> Back to works</a></main><StudioFooter/></div>;
 }
 
+const ReelIntro = memo(Reel);
+
 function Clip({src,playing,poster}:{src:string;playing:boolean;poster:string}){
   const ref=useRef<HTMLVideoElement>(null);
   useEffect(()=>{
@@ -141,7 +143,7 @@ const posters: Record<string,string> = {
   "hahalulu-mgm-macau":"hahalulu",
   "dj-snake-live-in-hong-kong":"dj-snake",
   "french-may-monalisa-merch":"french-may-merch",
-  "3d-animation":"loop-new",
+  "3d-animation":"animation-crt",
   "vividly-hong-kong":"vividly-thumbnail",
   [dinner.slug]:"buccellati-index",
   [poly.slug]:"poly-logo",
@@ -211,10 +213,19 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    location.pathname==="/" && (location.hash==="#work" || new URLSearchParams(location.search).has("category")) ? 1 : 0
  );
  useEffect(()=>{
-   const sync=()=>{startAtWork.current=true;const value=Number(new URLSearchParams(location.search).get("category"));setFilter(Number.isInteger(value)&&value>=0&&value<=4?value:0);setActive(0);refreshCards(n=>n+1)};
+   const sync=()=>{
+     const value=Number(new URLSearchParams(location.search).get("category"));
+     const next=Number.isInteger(value)&&value>=0&&value<=4?value:0;
+     // A project return already animates to the frozen gallery position.
+     if(next===filter)return;
+     startAtWork.current=true;
+     setFilter(next);
+     setActive(0);
+     refreshCards(n=>n+1);
+   };
    window.addEventListener("portfolio:filter",sync);
    return ()=>window.removeEventListener("portfolio:filter",sync);
- },[]);
+ },[filter]);
  const exit=useRef<Animation|null>(null);
  const items=filter ? work.filter(p=>categories[p.slug].includes(filter)) : [...work, photographicArt];
  const [active,setActive]=useState(0);
@@ -227,7 +238,15 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
  },[reducedMotion,filter]);
 
  const selected=items[Math.min(active,count-1)];
- const scene = selected.slug === poly.slug || galleries[selected.slug] ? selected.slug : "";
+ const requestedScene = selected.slug === poly.slug || galleries[selected.slug] ? selected.slug : "";
+ // Skip intermediate full-screen galleries during a fast flick.
+ const [scene,setScene]=useState(requestedScene);
+ useEffect(()=>{
+   if(scene===requestedScene)return;
+   if(reducedMotion){setScene(requestedScene);return}
+   const timer=window.setTimeout(()=>setScene(requestedScene),120);
+   return ()=>clearTimeout(timer);
+ },[requestedScene,scene,reducedMotion]);
  const dark = Boolean(scene);
  // Match opaque browser chrome to the visible background when it cannot show video.
  useLayoutEffect(()=>{
@@ -301,6 +320,7 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
    el.scrollTo({top:index<0?0:introDistance(el)+Math.min(index,count-1)*stride,
      behavior:reducedMotion?"instant":"smooth"});
  },[count,reducedMotion]);
+ const enterWork=useCallback(()=>go(0),[go]);
  const step=useCallback((direction:number)=>{
    const el=track.current!;
    const relative=el.scrollTop-introDistance(el);
@@ -393,13 +413,13 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
  }} data-lenis-prevent>
  <div className="portfolio-viewport">
  <CaseNav filter={filter} choose={chooseCategory}/>
- <ReelIntro visible={visible && !expanded} enter={()=>go(0)}/>
+ <ReelIntro visible={visible && !expanded} enter={enterWork}/>
  <section className={dark?"archive-home vertical-index night":"archive-home vertical-index"} aria-label="Projects">
  <div className="project-atmosphere">
- <AnimatePresence>
+ <AnimatePresence mode="wait">
    {loadMedia && scene && <motion.div key={scene} className="index-backdrop" aria-hidden="true"
-     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-     transition={{ duration: reducedMotion ? 0 : 1.35, ease: [0.37, 0, 0.25, 1] }}>
+     initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: {duration: reducedMotion ? 0 : .24} }}
+     transition={{ duration: reducedMotion ? 0 : .55, ease: [0.37, 0, 0.25, 1] }}>
      <Atmosphere scene={scene} expanded={expanded}/>
    </motion.div>}
  </AnimatePresence>
@@ -411,7 +431,7 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
      }
      if(p!==photographicArt)openProject(e);
    }}>
-   {!loadMedia && i>=3?null:previews[p.slug]?<Clip poster={posterFor(p)} src={p.slug===poly.slug?polyLogo:previews[p.slug]} playing={i===active && !visible && !expanded && !reducedMotion}/>:<img src={posterFor(p)} alt="" loading="eager" onError={e=>{const original=cover(p);if(original && e.currentTarget.getAttribute("src")!==original)e.currentTarget.src=original}}/>}</a>)}
+   {!loadMedia && i>=3?null:previews[p.slug]?<Clip poster={posterFor(p)} src={p.slug===poly.slug?polyLogo:previews[p.slug]} playing={i===active && !visible && !expanded && !reducedMotion}/>:<img src={posterFor(p)} alt="" loading="eager" decoding="async" onError={e=>{const original=cover(p);if(original && e.currentTarget.getAttribute("src")!==original)e.currentTarget.src=original}}/>}</a>)}
    </div>
  <div className="index-meta"><span>{metadata?.year}</span>{selected===photographicArt ? "Photography" : metadata?.category?.split(" / ")[0] || categories[selected.slug].map(i=>groups[i]).join(" / ")}</div>
  <div className="index-title"><span>{number(active%count)} / {number(count-1)}</span>{selected.name}</div>
@@ -422,12 +442,15 @@ export function StudioHome({expanded=false}:{expanded?:boolean}){
  </main>
 }
 
+// These small monochrome copies keep full-resolution decoding and CSS
+// grayscale filters out of the scrolling gallery.
+const scenes=(...names:string[])=>names.map(name=>"/thumbs/scenes/"+name+".jpg");
 const galleries:Record<string,string[]>={
- [dinner.slug]:[dinner.image],
- "hahalulu-mgm-macau":[new URL("../media/hahalulu-background.jpg",import.meta.url).href],
- "bosideng-50th-anniversary-exhibition":["/projects/bosideng/fashion-tree.webp"],
- "mplus-gala":["gallery-corridor","gallery-arrival"].map(n=>"/projects/mplus/"+n+".webp"),
- "dj-snake-live-in-hong-kong":["stage-aerial","stage-crowd","terrace"].map(n=>"/projects/dj-snake/"+n+".webp")
+ [dinner.slug]:scenes("AND_5490-2"),
+ "hahalulu-mgm-macau":scenes("hahalulu-background"),
+ "bosideng-50th-anniversary-exhibition":scenes("fashion-tree"),
+ "mplus-gala":scenes("gallery-corridor","gallery-arrival"),
+ "dj-snake-live-in-hong-kong":scenes("stage-aerial","stage-crowd","terrace")
 };
 function Atmosphere({scene,expanded}:{scene:string;expanded:boolean}){
  const [index,setIndex]=useState(0);
@@ -439,7 +462,7 @@ function Atmosphere({scene,expanded}:{scene:string;expanded:boolean}){
  },[slides,expanded]);
 
  if(scene===poly.slug)return expanded?null:<video className="archive-atmosphere" style={{opacity:.5,filter:"none"}} aria-hidden="true" muted playsInline loop autoPlay={!matchMedia("(prefers-reduced-motion: reduce)").matches} src={new URL("../media/poly-stage.mp4",import.meta.url).href}/>;
- return <>{slides?.map((src,i)=><img key={src} className="archive-atmosphere" alt="" src={src} style={{opacity:i===index?.15:0}}/>)}</>;
+ return <>{slides?.map((src,i)=><img key={src} className="archive-atmosphere" decoding="async" alt="" src={src} style={{opacity:i===index?.15:0,filter:"none"}}/>)}</>;
 }
 
 export function ProjectStrip({ pathname }: { pathname: string }) {

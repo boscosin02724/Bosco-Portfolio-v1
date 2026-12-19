@@ -40,7 +40,11 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
     });
   }
 
+  // Cache authored values. WebKit normalizes filter strings on readback.
+  const previous = cards.map(a=>({blur:-1,opacity:a.style.opacity,crop:-1,hidden:a.style.visibility==="hidden"}));
+  let lastPainted = -1;
   function paint(y: number) {
+    lastPainted = y;
     const p = clamp(y / run);
     const reel = p < .72;
     if (lastReel !== reel) { lastReel = reel; onReel(reel); }
@@ -77,24 +81,37 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
       const startWidth = stackWidth * (1 - .105 * Math.min(i,2));
       const startTop = i < 3 ? height - safeBottom - peek - i * Math.min(14,peek*.29) : height + 18;
       const top = mix(startTop, rest, unfold);
+      const state=previous[i];
+      const hidden=top>height+24 || top+w*.75 < -24;
+      if(hidden!==state.hidden){
+        state.hidden=hidden;
+        a.style.visibility=hidden?"hidden":"";
+      }
+      if(hidden && i!==focus) return;
       const k = mix(startWidth, w, unfold) / size;
       // Align all three centres until the narrow archive thumbnails peel away.
       const x = (width - size * k) / 2 - (size - w) * .5 * smooth(unfold);
       a.style.transform = `translate3d(${x}px,${top}px,0) scale(${k})`;
-      if(i>=3 && p<1) a.style.opacity=String(smooth(clamp((p-.09-depth*.045)/.43)));
-      else if(a.style.opacity)a.style.removeProperty("opacity");
+      const opacity=i>=3 && p<1 ? String(smooth(clamp((p-.09-depth*.045)/.43))) : "";
+      if(state.opacity!==opacity) a.style.opacity=state.opacity=opacity;
       // Cache a few blur levels instead of rasterizing every photo at a
       // different blur radius on every scroll frame.
       const distance=Math.abs(i-index);
       const radius=distance<.72 ? 0 : distance<1.5 ? 2 : distance<2.5 ? 7 : 13;
       const blur=i===1||i===2 ? mix(i===1?3:5,radius,smooth(clamp(p*1.6))) : radius;
-      const filter=blur ? "blur("+blur.toFixed(1)+"px)" : "none";
-      if(a.style.filter!==filter)a.style.filter=filter;
+      const level=Math.round(blur*10);
+      if(state.blur!==level){
+        state.blur=level;
+        a.style.filter=level ? "blur("+level/10+"px)" : "none";
+      }
       if(i<3){
         // Keep the full 4:3 card. Centre the artwork within the visible part.
         const hidden = Math.max(0, size * .75 - (height - safeBottom * (1 - unfold) - top) / k);
-        if (hidden) a.style.setProperty("--crop-y", -hidden * .5 + "px");
-        else if (a.style.getPropertyValue("--crop-y")) a.style.removeProperty("--crop-y");
+        if(state.crop!==hidden){
+          state.crop=hidden;
+          if(hidden) a.style.setProperty("--crop-transform", "translate3d(0,"+(-hidden*.5)+"px,0)");
+          else a.style.removeProperty("--crop-transform");
+        }
       }
     });
   }
@@ -108,7 +125,7 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
     lastTime = now;
     const instant = reduced || Math.abs(delta) < .2 || rail.closest("[inert]") || rail.classList.contains("dragging");
     position = instant ? rail.scrollTop : position + delta * (1 - Math.exp(-dt / 19));
-    paint(position);
+    if (position !== lastPainted) paint(position);
     if (!instant) frame = requestAnimationFrame(follow);
   }
   function scroll() {
@@ -122,6 +139,7 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
     cancelAnimationFrame(frame);
     frame = 0;
     rail.scrollTo({top:position,behavior:"instant"});
+    sync();
   }
   function sync() {
     cancelAnimationFrame(frame);

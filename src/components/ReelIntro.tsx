@@ -37,12 +37,12 @@ export function ReelIntro({visible, enter}: {
       timeout = window.setTimeout(fail, 20000);
     }
     const mobile = matchMedia("(max-width: 760px), (pointer: coarse) and (max-height: 550px)").matches;
-    request.open("GET", mobile ? "/reel-1080.mp4" : "/reel-desktop.mp4");
+    request.open("GET", mobile ? "/short2-1280.mp4" : "/short2-1920.mp4");
     request.responseType = "blob";
     request.onprogress = e => {
       watchdog();
       // Encoded file sizes for hosts that omit Content-Length.
-      const total = e.lengthComputable ? e.total : (mobile ? 10098736 : 21081701);
+      const total = e.lengthComputable ? e.total : (mobile ? 9938501 : 18466242);
       setProgress(Math.min(99, Math.floor(e.loaded * 100 / total)));
     };
     request.onerror = fail;
