@@ -1,3 +1,4 @@
+import { CaseStory } from "./CaseStory";
 import { ArrowUpRight } from "lucide-react";
 import type { animationProjects } from "../data/portfolio";
 import { rowFor } from "./catalog";
@@ -16,19 +17,13 @@ export function FilmPage({ film }: { film: (typeof animationProjects)[number] })
           </a>}
         </div></div>
       </section>
-      <section className="film-credit" aria-label="Film details">
-        <h2>{film.discipline}</h2>
-        <div>
-          {film.link && <p>{film.summary}</p>}
-          {film.note && <p>{film.note}</p>}
-          <dl>
-            <div><dt>Format</dt><dd>{film.animationType}</dd></div>
-            <div><dt>Duration</dt><dd>{film.duration}</dd></div>
-            <div><dt>Visual style</dt><dd>{film.aesthetic}</dd></div>
-            {film.year !== "—" && <div><dt>Year</dt><dd>{film.year}</dd></div>}
-          </dl>
-        </div>
-      </section>
+      <CaseStory story={{
+        overview:film.summary.split(". ")[0]+".",
+        role:film.discipline,
+        description:film.summary.split(". ").slice(1).join(". "),
+        process:film.note,
+        info:[["Format",film.animationType],["Duration",film.duration],["Visual style",film.aesthetic],["Year",film.year]]
+      }}/>
     </main>
   </div>;
 }

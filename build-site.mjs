@@ -12,6 +12,7 @@ await cp(source, output, {
   recursive:true,
   filter:async file=>{
     const name=relative(source,file).replaceAll("\\","/");
+    if (name.endsWith("/doraemon-animation-fanmade.jpg")) return false;
     if (name.endsWith(".DS_Store") || excluded.has(name)) return false;
     if (name.startsWith("projects/") && name.endsWith(".png")) {
       return access(file.slice(0,-4)+".webp").then(()=>false,()=>true);
@@ -27,7 +28,7 @@ const pages = [
   "vividly-hong-kong", "buccellati-hj-vip-dinner", "poly-mgm-museum-luminous-brilliance",
   "tiffany-macau-2027", "social-media-post-design",
   "the-darkroom", "the-liberation", "modify-him", "billies-escape-airpod",
-  "fragments-of-memory", "doraemon-animation-fanmade"
+  "fragments-of-memory"
 ];
 const html=await readFile("dist/index.html","utf8");
 for(const route of ["about",...pages.map(slug=>"projects/"+slug)]){

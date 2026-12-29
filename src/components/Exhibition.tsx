@@ -59,6 +59,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   const stop = reduce || pause;
   const reel = useRef<HTMLVideoElement>(null);
   const [previewPaused, pausePreview] = useState(reduce);
+  const [projecting, setProjecting] = useState(false);
   const [loading, setLoading] = useState(() => intro && !blocked && !reduce);
   useEffect(() => pausePreview(reduce),[reduce]);
   const href = linkTo(piece);
@@ -100,7 +101,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   },[select]);
 
   useLayoutEffect(() => {
-    const scene = mountStage(canvas.current!, list, index, displaySection, loading, () => setLoading(false));
+    const scene = mountStage(canvas.current!, list, index, displaySection, loading, () => setLoading(false), setProjecting);
     stage.current = scene;
     return () => { scene.dispose(); stage.current = null; };
   }, []);
@@ -199,11 +200,11 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       aria-hidden={!loading} aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
       <span>00</span><sup>%</sup>
     </div>
-    <CoverReel video={reel} shown={intro} blocked={blocked} loading={loading} paused={previewPaused}
+    <CoverReel video={reel} shown={intro} projecting={intro || projecting} blocked={blocked} loading={loading} paused={previewPaused}
       pause={pausePreview} enter={()=>select(INTRO)} play={()=>setPanel("reel")}/>
     <section className="clearing-page" aria-label="Introduction" aria-hidden={!statement} inert={!statement}>
       <div className="clearing-copy">
-        <h2>Bosco Sin</h2>
+        <h2>boscosin</h2>
         <div>
           <p>I design visual identities, films and exhibitions with motion, 3D and AI.</p>
           <a href="/about">About me <ArrowUpRight size={15}/></a>

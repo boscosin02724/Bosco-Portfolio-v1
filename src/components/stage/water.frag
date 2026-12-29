@@ -34,7 +34,7 @@ void main(){
   float wave=.64*swell+.31*chop+.15*silk;
   float drops=ring(p-vec2(-.21,1.19),.18)+ring(p-vec2(.27,1.04),.47)
              +ring(p-vec2(.067,1.36),.69)+ring(p-vec2(-.046,.92),.94);
-  vec2 ray=vec2(uv.x,.5+1.87*(.142-uv.y));
+  vec2 ray=vec2(uv.x,.5+1.61*(.146-uv.y));
   ray+=vec2(.035*wave/aspect,.115*wave+.023*drops);
   // Streak the reflected panes vertically, keeping fine lateral ripples.
   vec3 light=vec3(0.);
@@ -44,7 +44,7 @@ void main(){
     light+=texture(reflection,tap).rgb*(1.-abs(u))/6.;
   }
   vec3 color=vec3(.023,.046,.086)+vec3(.064,.101,.176)*(.57+wave);
-  color+=light*vec3(.36,.41,.53)*(.85+.48*wave)*(1.-smoothstep(.07,.22,gallery));
+  color+=light*vec3(.52,.58,.70)*(.94+.45*wave)*(1.-smoothstep(.07,.22,gallery));
   color+=vec3(.048,.065,.096)*drops;
   color*=.59+.41*smoothstep(.0,.11,-edge);
   result=vec4(color*cover,cover);

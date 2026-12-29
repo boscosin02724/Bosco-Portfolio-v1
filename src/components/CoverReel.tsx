@@ -10,14 +10,14 @@ const wide = edges(landscape), tall = edges(portrait);
 
 type Props = {
   video: RefObject<HTMLVideoElement | null>;
-  shown: boolean; blocked: boolean; loading: boolean; paused: boolean;
+  shown: boolean; projecting: boolean; blocked: boolean; loading: boolean; paused: boolean;
   pause: (value: boolean) => void;
   enter: () => void; play: () => void;
 };
 
 // This is the sole preview decoder. WebGL uses its frames as a texture,
 // while the same element stays usable if the context is unavailable.
-export function CoverReel({ video, shown, blocked, loading, paused, pause, enter, play }: Props) {
+export function CoverReel({ video, shown, projecting, blocked, loading, paused, pause, enter, play }: Props) {
   const [src]=useState(()=>matchMedia("(max-width:760px), (max-height:520px)").matches ? "/short2-1280.mp4" : "/short2-1920.mp4");
   const [failed, fail] = useState(false);
   const [loaded, load] = useState(shown && !blocked);
@@ -27,13 +27,13 @@ export function CoverReel({ video, shown, blocked, loading, paused, pause, enter
     const film=video.current!;
     let fresh=true;
     const sync=() => {
-      if(!shown || blocked || loading || paused || failed || document.hidden) film.pause();
+      if(!projecting || blocked || loading || paused || failed || document.hidden) film.pause();
       else void film.play().catch(()=>{ if(fresh && !document.hidden) pause(true); });
     };
     sync();
     document.addEventListener("visibilitychange",sync);
     return () => { fresh=false; document.removeEventListener("visibilitychange",sync); };
-  },[video,loaded,shown,blocked,loading,paused,failed,pause]);
+  },[video,loaded,projecting,blocked,loading,paused,failed,pause]);
   return <section className="cover-reel" inert={!shown || loading} aria-hidden={!shown || loading} aria-label="Bosco Sin showreel">
     <div className="reel-projection" aria-hidden="true">
       <video ref={video} src={loaded?src:undefined} muted playsInline loop preload="auto" aria-hidden="true"

@@ -4,6 +4,8 @@ import type { createTextures } from "./textures";
 import vertex from "./reel.vert?raw";
 import fragment from "./reel.frag?raw";
 import lens from "./lens.glsl?raw";
+import pose from "./sculpture.glsl?raw";
+import { createSculpture } from "./sculpture";
 import passage from "./passage.vert?raw";
 import glow from "./passage.frag?raw";
 
@@ -24,7 +26,8 @@ import { landscape, portrait, type Sheet } from "./panes";
 type Route = { from: number; to: number; blend: number };
 
 export function createReel(gpu: Surface, textures: ReturnType<typeof createTextures>,
-                           space: string, room: ReturnType<Surface["target"]>, grain: WebGLTexture) {
+                           space: string, room: ReturnType<Surface["target"]>, grain: WebGLTexture,
+                           scene: ReturnType<Surface["target"]>) {
   const { gl } = gpu;
   const atmosphere = gpu.program(quad,air,filmMap+"\n"+highland);
   const stream = gpu.program(quad,water,highland);
@@ -33,8 +36,10 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
   const dust = gpu.program(botany+"\n"+volume,pollen,filmMap);
   const grasses = gpu.program(botany+"\n"+meadow,pollen);
   const mirror = gpu.target();
-  const glass = gpu.program(vertex,fragment,filmMap+"\n"+lens);
-  const grains = gpu.program(passage,glow,space+"\n"+filmMap+"\n"+lens);
+  const optics=pose+"\n"+lens;
+  const mark=createSculpture(gpu,scene,room,grain,optics,pose);
+  const glass = gpu.program(vertex,fragment,filmMap+"\n"+optics);
+  const grains = gpu.program(passage,glow,space+"\n"+filmMap+"\n"+optics);
   // Compare two decoded frames on the GPU, using a single video decoder.
   const filmSamples=[gpu.texture(),gpu.texture()];
   let active=0, frames=0;
@@ -62,6 +67,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
     const { time, gallery, opening, progress, reel } = frame;
     const aspect = gl.drawingBufferWidth/gl.drawingBufferHeight;
     const plates = aspect < .91 ? portrait : landscape;
+    if(gallery<1) mark.position(frame,aspect);
     const driftX = frame.x + .112*Math.sin(time*.44);
     const driftY = frame.y + .093*Math.sin(time*.57);
     let imageRatio=16/9, image=grain;
@@ -72,12 +78,22 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
       p.set("loadFraction",progress);
       p.set("mediaAspect",imageRatio);
       p.pair("drift",driftX,driftY);
+      if (p===glass || p===grains) mark.poseOf(p);
     };
     const sheet = (p: Shader, [l,t,w,h,zoom,light,depth,softness]: Sheet, i: number) => {
+      // Centre the lower satellite on the same anchor in both layouts.
+      if(i===5){
+        const side=Math.min(.225,.18/aspect,Math.max(w,h/aspect));
+        l+=(w-side)/2;
+        t+=(h-side*aspect)/2;
+        w=side;
+        h=side*aspect;
+      }
       p.rect("windowRect",l,t,w,h);
       p.set("depth",depth);
       p.set("backing",i<0?1:0);
       p.set("plate",i);
+      mark.plate(p,i);
       if (p===glass) {
         p.set("softness",softness);
         p.set("zoom",zoom);
@@ -123,7 +139,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
           gl.drawArrays(gl.TRIANGLES,0,6);
         };
         if(background) expose(backdrop,-1);
-        if(opening>.025 && gallery<.302) plates.forEach(expose);
+        if(opening>.025 && gallery<.135) plates.forEach(expose);
       };
       setup(atmosphere);
       atmosphere.sample("film",0,image);
@@ -140,7 +156,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
         mirror.resize(w,h);
         mirror.bind();
         gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);
-        drawGlass(w,h,false);
+        if(gallery<.135) drawGlass(w,h,false);
         room.bind();
         setup(stream);
         stream.sample("reflection",0,mirror.color);
@@ -172,9 +188,11 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
         dust.set("density",density);
         gl.drawArrays(gl.POINTS,0,small?65536:131072);
       }
+      mark.illuminate(setup);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       drawGlass(gl.drawingBufferWidth,gl.drawingBufferHeight,true);
+      mark.draw(gallery,setup,(p,i)=>sheet(p,plates[i],i));
     }
     if(gallery>=.355 && gallery<=.6) { gl.disable(gl.BLEND); return; }
     gl.blendFunc(gl.ONE,gl.ONE);
@@ -199,7 +217,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
   }
   return {
     project,
-    check() { for(const p of [glass,grains,returns,dust,grasses,valley,stream,atmosphere]) p.check(); },
-    dispose() { watch(); filmSamples.forEach(t=>gl.deleteTexture(t)); }
+    check() { mark.check(); for(const p of [glass,grains,returns,dust,grasses,valley,stream,atmosphere]) p.check(); },
+    dispose() { mark.dispose(); watch(); filmSamples.forEach(t=>gl.deleteTexture(t)); }
   };
 }

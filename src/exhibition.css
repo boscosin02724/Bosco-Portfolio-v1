@@ -72,6 +72,27 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
   .clearing-copy>div {font-size:13px}
   .clearing-copy a {margin-top:.65em}
 }
+/* The lowercase outlines are lit behind the glass in the scene. The
+   semantic heading remains available and doubles as the no-WebGL title. */
+.exhibition[data-webgl] .clearing-copy h2 {
+  position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;
+}
+.exhibition[data-webgl] .clearing-copy {
+  inset:67% 5% auto;display:flex;justify-content:center;text-align:center;
+}
+.exhibition[data-webgl] .clearing-copy>div {transform:none;text-wrap:balance}
+.exhibition[data-webgl] .clearing-copy p {max-width:24em}
+.exhibition[data-webgl] .clearing-copy a {margin-top:.95em}
+@media(max-width:720px),(max-aspect-ratio:4/5) {
+  .exhibition[data-webgl] .clearing-copy {top:clamp(59%,calc(46% + 23vw),65%)}
+  .exhibition[data-webgl] .clearing-copy p {max-width:21em}
+}
+@media(max-height:610px) {
+  .exhibition[data-webgl] .clearing-copy {top:64%}
+  .exhibition[data-webgl] .clearing-copy>div {font-size:13px}
+  .exhibition[data-webgl] .clearing-copy a {margin-top:.44em}
+  .exhibition[data-webgl] .clearing-copy p {max-width:37em}
+}
 .opening-readout {
   position:absolute;z-index:6;inset:45% auto auto 50%;transform:translate(-50%,-50%);
   display:flex;align-items:flex-start;justify-content:center;gap:.095em;pointer-events:none;
@@ -123,6 +144,7 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
 }
 .exhibit-art,.exhibit-art :is(img,video),.exhibit-stage .wing {border-radius:0}
 .exhibit-art :is(img,video) {width:100%;height:100%;object-fit:cover;pointer-events:none}
+.exhibit-art[href*="buccellati-hj-vip-dinner"] img {filter:grayscale(1)}
 .exhibition[data-webgl] .exhibit-art :is(img,video) {opacity:0}
 .wing {position:absolute;top:var(--axis);translate:0 -50%;width:max(40px,var(--wing));height:calc(var(--frame) * .68);z-index:1}
 .wing-left {left:0}
@@ -235,6 +257,18 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
   .category-tools .category-name {width:auto}
   .frame-count {gap:5px}
   .reel-actions .enter-projects {bottom:44px}
+}
+/* Keep the intro links out of each other's tap areas on short screens. */
+@media(max-width:720px) and (max-height:475px) {
+  .exhibition[data-webgl] .clearing-page .reel-actions {
+    grid-template-columns:1fr auto 1fr;gap:6px;
+    inset-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right));
+  }
+  .exhibition[data-webgl] .clearing-page .enter-projects {position:static;translate:none}
+  .exhibition[data-webgl] .clearing-page .reel-actions button {font-size:clamp(11px,3.4vw,13px);white-space:nowrap}
+}
+@media(max-height:340px) {
+  .exhibition[data-webgl] .clearing-copy {top:61%}
 }
 @media(max-height:520px) and (max-width:540px) {
   .view-piece {display:none}

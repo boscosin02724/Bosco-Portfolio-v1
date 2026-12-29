@@ -1,3 +1,4 @@
+import { CaseLight, caseHue } from "./components/CaseLight";
 import { projectTransition } from "./components/projectTransition";
 import { AboutPage } from "./components/AboutPage";
 import { flushSync } from "react-dom";
@@ -195,7 +196,7 @@ function PortfolioApp() {
       flushSync(()=>rail.dispatchEvent(new CustomEvent("portfolio:focus",{detail:path})));
       origin=rail.querySelector<HTMLElement>(".exhibit-art") || undefined;
       for(const panel of panels)if(panel!==old)panel.hidden=true;
-      const duration = (pop && !previous) || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 710;
+      const duration = (pop && !previous) || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : previous && next ? 710 : 1280;
       const easing = "cubic-bezier(.55,.025,.2,1)";
       const morph = async (page:HTMLElement,closing:boolean)=>{
         flyingPath=path;
@@ -304,7 +305,7 @@ function PortfolioApp() {
   }, []);
   return <div ref={stage} className="portfolio-stage" data-expanded={Boolean(active)}>
     <div inert={Boolean(active)} className="gallery-layer"><Exhibition expanded={Boolean(active)} /></div>
-    {paths.map(path => <div className="detail-layer" hidden={!layers.includes(path)} key={path}>{layers.includes(path) && <div className="detail-content" style={{display:"contents"}}><PageContent pathname={path}/></div>}</div>)}
+    {paths.map(path => <div className="detail-layer" style={{"--hue":caseHue(path)} as React.CSSProperties} hidden={!layers.includes(path)} key={path}>{layers.includes(path) && <div className="detail-content" style={{display:"contents"}}><CaseLight path={path}/><PageContent pathname={path}/></div>}</div>)}
     {active && <ProjectStrip pathname={active}/>}
   </div>;
 }

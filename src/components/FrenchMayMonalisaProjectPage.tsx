@@ -1,3 +1,4 @@
+import { CaseStory } from "./CaseStory";
 import { ArrowLeft, ArrowUpRight } from "lucide-react";
 import { frenchMayMonalisaCaseStudy } from "../data/portfolio";
 import { CaseNav } from "./CaseNav";
@@ -27,24 +28,7 @@ export function FrenchMayMonalisaProjectPage() {
           </div>
         </section>
 
-        <section className="case-section case-overview">
-          <div>
-            <p className="case-eyebrow">Project Overview</p>
-            <div className="case-info-list">
-              {caseStudy.info.map(([label, value]) => (
-                <div key={label}>
-                  <span>{label}</span>
-                  <p>{value}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div>
-            <h2>{caseStudy.overview}</h2>
-            <p>{caseStudy.description}</p>
-            <p>{caseStudy.process}</p>
-          </div>
-        </section>
+        <CaseStory story={caseStudy}/>
 
         <section className="case-section case-concept">
           <div>

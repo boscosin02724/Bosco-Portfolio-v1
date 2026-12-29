@@ -160,19 +160,6 @@ export const animationProjects = [
       "“Fragments of Memory” asks: death is not the end of life—forgetting is. When love is taken by time, memory becomes the way to exist. Through minimal and tranquil imagery, the film depicts a soul retracing its past—finding warmth within what is lost and learning to make peace with eternity.",
     link: "https://www.youtube.com/watch?v=c60CtkEeg4M",
   },
-  {
-    slug: "doraemon-animation-fanmade",
-    title: "Doraemon Animation (Fanmade)",
-    year: "2024",
-    discipline: "3D Animation / Fanmade Film",
-    image: "/projects/3d-animation/doraemon-animation-fanmade.jpg",
-    animationType: "3D Animation",
-    duration: "3 minutes",
-    aesthetic: "Pixar Style",
-    note: "",
-    summary: "Project story, process and production details will be added here.",
-    link: "",
-  },
 ] as const;
 
 export const bosidengCaseStudy = {

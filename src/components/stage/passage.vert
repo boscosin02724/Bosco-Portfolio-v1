@@ -86,6 +86,8 @@ void main() {
       intensity=intensity*(1.-t)+across*(.026+.29*flair+.047*sparkle);
       hue=mix(hue,vec3(.72,.84,.75),.63*t);
       size+=across*flair*1.23;
+      vec2 centre=(pos-.5)*vec2(aspect,1.);
+      intensity*=1.-.83*smoothstep(.07,.159,gallery)*exp(-dot(centre,centre)*5.);
       if (gallery>.6) {
         vec2 end=sampled ? gardenPoint(pointA,localA,firstScene,vec2(j,b)) : vec2(s,a);
         float u=smoothstep(.6+.071*j,.86+.096*b,gallery);
@@ -105,15 +107,21 @@ void main() {
   } else {
     vec2 start=gardenPoint(pointA,localA,firstScene,vec2(j,b));
     vec2 end=gardenPoint(pointB,localB,nextScene,vec2(a,s));
-    float delay=.29+.42*j;
-    float t=smoothstep(delay-.29,delay+.29,change);
+    float delay=.36+.28*j;
+    float t=smoothstep(delay-.36,delay+.36,change);
     float across=4.*t*(1.-t);
-    float depthScale=1./(1.-across*(.28+.57*b));
-    pos=.5+(mix(start,end,t)-.5)*depthScale;
-    pos+=across*vec2(.04*sigma,course*.055*(j-.5));
+    // Fly through staggered planes. Some grains pass the lens while
+    // the slower ones carry the old palette into the new scene.
+    float depthScale=1./(1.-across*(.24+.54*b));
+    vec2 ray=(mix(start,end,t)-.5)*vec2(aspect,1.);
+    ray=turn(course*across*(.045+.105*b))*ray;
+    ray+=across*vec2(.036*sigma,course*(.065*(j-.5)+.042*(2.*t-1.)));
+    pos=.5+ray*depthScale/vec2(aspect,1.);
     size*=depthScale;
     hue=mix(mix(inkA.rgb,inkB.rgb,t),key,.34+.46*flair);
-    intensity=across*(.072+.37*flair+.045*sparkle);
+    float glint=exp(-squared((t-.24-.5*s)*9.));
+    intensity=across*(.062+.26*flair+.039*sparkle+.17*glint*r);
+    hue+=vec3(.14,.18,.2)*glint;
     size+=across*flair;
   }
   vec2 delta=(pos-.5)*vec2(aspect,1.)-vec2(pointer.x,-pointer.y+axis-.5);

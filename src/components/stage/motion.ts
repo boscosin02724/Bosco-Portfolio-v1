@@ -7,7 +7,7 @@ const clamp = (x: number, limit = 1) => Math.max(-limit, Math.min(limit, x));
 // Damped step response solved analytically. The gesture stays under the
 // finger, then follows its release velocity, even on a slow or 120 Hz panel.
 function spring(x: number, v: number, goal: number, dt: number) {
-  const decay = 7.67, frequency = 4.03;
+  const decay = 10.8, frequency = 7.4;
   const a = x - goal, b = (v + decay * a) / frequency;
   const c = Math.cos(frequency * dt), s = Math.sin(frequency * dt);
   const damping = Math.exp(-decay * dt);
@@ -31,23 +31,26 @@ function ramp(low: number, high: number, n: number) {
 }
 
 export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position: number, category: number,
-                           loading: boolean, onReady: () => void) {
+                           loading: boolean, onReady: () => void, onFilm: (playing:boolean) => void) {
   const host = canvas.parentElement!;
   const readout=host.querySelector<HTMLElement>(".opening-readout")!;
   let section = Number(host.dataset.section);
   let target = progressOf(section), shortcut = false;
   let depart=target, travelTime=0, flight=0, lettered="";
+  let pace=1, requestedPace=1, projecting=false;
   const beginFlight=(destination:number)=>{
     shortcut=Math.abs(destination-frame.gallery)>.65;
     depart=frame.gallery;
     flight=0;
+    pace=requestedPace=1;
     const crossing=destination>=statement && depart>=statement;
-    const duration=shortcut ? 2.05 : crossing ? (destination<depart ? 7.4 : 10.95)
-      : destination<depart ? 3.64 : 5.35;
+    const duration=shortcut ? 6.1 : crossing ? (destination<depart ? 11.4 : 14.4)
+      : destination<depart ? 16.8 : 22.8;
     travelTime=Math.max(.24,duration*Math.abs(destination-depart));
     target=destination;
   };
   let preview: Preview | undefined;
+  let rowVelocity=0;
   const ink = (key:string, value:number) => {
     const v=value.toFixed(3);
     if (host.style.getPropertyValue(key)!==v) host.style.setProperty(key,v);
@@ -55,7 +58,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   let waiting = loading, elapsedLoading = 0, completion = 0, percentage = 0;
   const frame: Frame = {
     gallery:target, reveal:0, progress:loading?0:1, opening:loading?0:1,
-    list, category, sectionBlend: 1, time: 0, track: position, flow: position, direction: 0,
+    list, category, scenery:category, sectionBlend: 1, time: 0, track: position, flow: position, direction: 0,
     x: 0, y: 0, hover: 0, left: 0, right: 0, idle: 1, arrival: 1,
     trailX: 0, trailY: 0, presence: 0, impulse: 0
   };
@@ -98,6 +101,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   };
   const fallback = (error?: unknown) => {
     if (error) console.warn("Using the still exhibition", error);
+    if(!done && projecting) { projecting=false; onFilm(false); }
     for(const name of ["--reading","--lift","--work-ink","--reel-ink","--caption-ink"])
       host.style.removeProperty(name);
     delete host.dataset.webgl;
@@ -123,16 +127,21 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     // A continuous playhead joins the reel, the clearing and the prints.
     // A finger can scrub either way. Let go early to drift back in place.
     if (preview && !still) {
-      preview.amount=approach(preview.amount,preview.goal,1-Math.exp(-dt*(preview.goal===0?10:23)));
+      // A short flick should start the long assembly, not consume it
+      // before the finger lifts. Slow, deliberate drags still scrub it.
+      const change=(preview.goal-preview.amount)*(1-Math.exp(-dt*(preview.goal===0?10:23)));
+      const folding=section<=0 && preview.section<=0;
+      preview.amount+=folding ? clamp(change,dt*(preview.goal===0 ? 1.55 : .62)) : change;
       const dest=progressOf(preview.section);
       frame.gallery=target+(dest-target)*preview.amount;
       if (preview.goal===0 && preview.amount<.001) { preview=undefined; frame.gallery=target; }
     } else {
       // Ease into and out of the camera move, with a longer interval
       // at cruising speed between the foreground stems.
-      flight=still || !travelTime ? 1 : Math.min(1,flight+dt/travelTime);
+      pace=approach(pace,requestedPace,1-Math.exp(-dt*5));
+      flight=still || !travelTime ? 1 : Math.min(1,flight+pace*dt/travelTime);
       const shoulder=Math.min(flight,1-flight);
-      const rampLength=.19;
+      const rampLength=!shortcut && Math.max(depart,target)<=statement ? .155 : .24;
       const travelled=shoulder<rampLength ? .5*shoulder*shoulder/rampLength : shoulder-.5*rampLength;
       const t=travelled/(1-rampLength);
       frame.gallery=flight===1 ? target : approach(depart,target,flight<.5 ? t : 1-t);
@@ -141,14 +150,27 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     if (still) {
       reset();
       frame.arrival = 0;
+      frame.scenery=frame.category;
+      rowVelocity=0;
       frame.sectionBlend = 1;
       frame.leaving = undefined;
     } else {
       frame.time += dt;
       if(frame.leaving) {
-        frame.sectionBlend=Math.min(1,frame.sectionBlend+dt/1.52);
-        if(frame.sectionBlend===1) frame.leaving=undefined;
+        [frame.sectionBlend,rowVelocity]=spring(frame.sectionBlend,rowVelocity,1,dt);
+        if(Math.abs(1-frame.sectionBlend)<.001 && Math.abs(rowVelocity)<.025){
+          frame.sectionBlend=1;
+          frame.leaving=undefined;
+          rowVelocity=0;
+        }
       }
+      // Track a drag directly. On release, settle without a speed cap
+      // or stored momentum that would fight a change of direction.
+      const tracking=preview && section>0 && preview.section>0;
+      const sceneGoal=preview && tracking
+        ? approach(frame.category,preview.section,preview.amount) : frame.category;
+      frame.scenery=Math.abs(sceneGoal-frame.scenery)<.003
+        ? sceneGoal : approach(frame.scenery,sceneGoal,1-Math.exp(-dt*(tracking ? 34 : 5.6)));
       if (!dragging) {
         [frame.track, velocity] = spring(frame.track, velocity, goal, dt);
         if (Math.abs(goal - frame.track) < .00025 && Math.abs(velocity) < .002) {
@@ -184,14 +206,20 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     frame.idle = still ? 0 : 1;
     frame.video = video;
     const p=frame.gallery;
+    // Selection changes as soon as the gesture commits. The last video
+    // frames are still visible until the glass stops carrying the film.
+    if(projecting!==(p<.14)) {
+      projecting=p<.14;
+      onFilm(projecting);
+    }
     frame.selected=frame.list[wrap(goal,frame.list.length)].slug;
     // A late logo must still appear before its name. Never run this
     // clock against the previous card as it slides out of the centre.
     if (still) frame.reveal=1;
     else if (p<.884 || frame.sectionBlend<.35) frame.reveal=0;
     else if (lettered===frame.selected && Math.abs(frame.track-goal)<.48)
-      frame.reveal=Math.min(1,frame.reveal+dt/1.02);
-    const reading = shortcut ? 0 : ramp(.385,.553,p)*(1-ramp(.58,.721,p));
+      frame.reveal=Math.min(1,frame.reveal+dt/.72);
+    const reading = shortcut ? 0 : ramp(.517,.568,p)*(1-ramp(.58,.652,p));
     const visible=p>.918 ? "work" : reading>.18 ? "intro" : p<.143 ? "reel" : "flight";
     if(host.dataset.visible!==visible) host.dataset.visible=visible;
     ink("--reading", reading);
@@ -221,7 +249,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
         elapsed += delta;
         if (++samples === 60) {
           const mean = elapsed / samples;
-          const next = mean > 25 ? Math.max(.64, quality - .12) : mean < 17.5 ? Math.min(1, quality + .06) : quality;
+          const next = mean > 25 ? Math.max(.82, quality - .12) : mean < 17.5 ? Math.min(1, quality + .06) : quality;
           if (next !== quality) { quality = next; resize(); }
           samples = elapsed = 0;
         }
@@ -242,6 +270,11 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       id = 0;
     } else wake();
   };
+  const pushCamera=(event:Event)=>{
+    frame.dolly=(event as CustomEvent<number>).detail;
+    wake();
+  };
+  canvas.addEventListener("project-dolly",pushCamera);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   document.addEventListener("visibilitychange", visibility);
@@ -265,13 +298,21 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       const replace = items !== frame.list;
       if (replace && !stop && !blocked && !hidden && section>0 && frame.gallery>.94) {
         const reverse = frame.leaving?.list===items;
-        if (reverse || !frame.leaving || frame.sectionBlend>.43) {
+        if(!reverse && frame.leaving && frame.sectionBlend<.43){
+          // A second command can arrive before the incoming row is visible.
+          // Keep the dominant row in motion and retarget its destination.
+          frame.sectionBlend=Math.min(frame.sectionBlend,.26);
+        }else{
           frame.leaving={ list:frame.list, track:frame.track, category:frame.category };
+          rowVelocity=reverse ? -rowVelocity : 0;
           frame.sectionBlend=reverse ? 1-frame.sectionBlend : carried;
         }
       } else if (section<=0 || replace) {
         frame.leaving=undefined;
         frame.sectionBlend=1;
+      }
+      if(section<=0 || frame.gallery<.94){
+        frame.scenery=category;
       }
       frame.category=category;
       video = clip;
@@ -290,10 +331,12 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     fastForward(by:number) {
       if (!gpu || hidden || paused || reduced || preview || flight===1 || !travelTime) return false;
       const continuing=by>0 ? depart<target : depart>target;
-      if (!continuing || flight>.83) return false;
+      const folding=target===statement && depart<target;
+      if (!continuing || flight>(folding?.914:.83)) return false;
       // A second wheel stroke accelerates the same journey. Once the
       // heading is visible, the next stroke enters the gallery as usual.
-      travelTime=Math.min(travelTime,target===1 ? 2.65 : .95);
+      const length=target===1 ? 4.8 : folding ? (requestedPace===1 ? 8.5 : 5.6) : 4.2;
+      requestedPace=Math.max(1,travelTime/length);
       return true;
     },
     point(x: number, y: number, over: -1 | 0 | 1 | null) {
@@ -308,7 +351,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
         if (preview) preview.goal=0;
         return;
       }
-      if (reduced || paused || hidden || waiting || frame.leaving || (!preview && frame.gallery!==target)) return;
+      if (reduced || paused || hidden || waiting || (frame.leaving && frame.sectionBlend<.88) || (!preview && frame.gallery!==target)) return;
       if (!preview || preview.section!==next.section) preview={...next,amount:0,goal:0};
       preview.goal=Math.min(1,fraction);
       wake();
@@ -330,6 +373,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       cancelAnimationFrame(initID);
       cancelAnimationFrame(id);
       observer.disconnect();
+      canvas.removeEventListener("project-dolly",pushCamera);
       document.removeEventListener("visibilitychange", visibility);
       canvas.removeEventListener("webglcontextlost", lost);
       canvas.removeEventListener("webglcontextrestored", init);

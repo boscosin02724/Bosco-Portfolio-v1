@@ -4,6 +4,7 @@ layout(location=2) in vec4 brush;
 layout(location=3) in vec2 leafOffset;
 uniform float pixelScale;
 uniform int landscape;
+uniform float dolly;
 uniform float change;
 uniform float arrivalPath;
 uniform float course;
@@ -31,22 +32,27 @@ void main() {
   float distanceIn=1.-smoothstep(.67,.985,arrivalPath);
   float distanceOut=0.;
   if (course!=0.) {
-    float delay=clamp(.11*p.z+.055*gust+.06*seed,.04,.42);
-    float v=smoothstep(delay,delay+.58,change);
+    float delay=clamp(.062*p.z+.04*gust+.045*seed,.012,.26);
+    float v=smoothstep(delay,delay+.72,change);
     visibility*=incoming ? v : 1.-v;
     edge=4.*v*(1.-v);
     distanceIn+=incoming ? 1.-v : 0.;
     distanceOut=incoming ? 0. : v;
-    p.xy+=vec2(.09*course*gust,.037*tuft)*edge;
+    // Parallax tracks the gentle roll of the scattering seeds.
+    p.xy=turn(-course*edge*.061)*p.xy;
+    p.xy+=vec2(.074*course*gust,.036*tuft+.049*course*(v-.5))*edge;
   }
   float originalDepth=p.z;
-  p.z+=distanceIn*1.87-distanceOut*1.53;
+  p.z+=distanceIn*1.87-distanceOut*1.53-dolly;
+  float flare=dolly*(1.-smoothstep(.25,1.7,p.z));
+  p.xy+=flare*vec2(.04*gust,.028*tuft);
   if(visibility<.001 || p.z<.19) { gl_Position=vec4(2.,2.,0.,1.); gl_PointSize=1.; return; }
   visibility*=smoothstep(.19,.55,p.z);
   relativeSize*=clamp(originalDepth/p.z,.24,3.4);
   float response=influence(p,vec2(fract(seed*18.17),seed));
   vec3 color=pigment.rgb;
   float intensity=1.+.12*light+.07*tuft;
+  intensity+=flare*(.76+grain*3.2);
   intensity+=.42*grain*(.5+.5*sin(1.72*time+seed*71.));
   intensity*=1.+response*(.65+1.7*seed);
   color=mix(color,key,response*(.09+.42*grain));

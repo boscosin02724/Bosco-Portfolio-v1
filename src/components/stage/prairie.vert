@@ -42,7 +42,7 @@ void main(){
   float y=-.414-.089*depth;
   float t=float(i%16u)/15.;
   float soft=1.-smoothstep(.27,.86,z);
-  float size=1.5+c;
+  float size=1.27+.79*c;
   vec3 color;
   float alpha=.77;
   {
@@ -56,7 +56,7 @@ void main(){
     if(flower)len+=.035;
     float stem=flower?min(1.,t*2.):t;
     x+=stem*stem*len*(.17*wind+.52*(s-.5))+.004*(b-.5);
-    y+=stem*len;
+    y+=stem*len+.003*(a-.5);
     float moon=.5+.5*sin(6.*x+3.3*depth+1.6*hill+.27*wind);
     color=mix(vec3(.012,.049,.049),vec3(.23,.405,.254),stem*moon);
     color+=vec3(.54,.67,.42)*pow(t,5.)*(.22+.56*moon+.36*glint);
@@ -66,7 +66,7 @@ void main(){
       x+=cos(angle)*petal;
       y+=sin(angle)*petal*.67;
       color=mix(vec3(.95,.38,.51),vec3(1.,.86,.69),c)*(.45+.59*moon);
-      size+=1.37;
+      size+=.98;
     }
   }
   float k=reveal*(1.-smoothstep(.129,.34,gallery))*(1.-soft*.76)*(1.-smoothstep(.95,1.,f));

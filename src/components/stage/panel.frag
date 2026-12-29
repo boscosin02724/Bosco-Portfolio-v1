@@ -1,4 +1,5 @@
 uniform sampler2D artwork;
+uniform float monochrome;
 uniform sampler2D behind;
 uniform float letters;
 uniform vec2 crop;
@@ -74,6 +75,7 @@ void main() {
   c*=clarity*(.90-.583*letters*focus);
   c+=tint*(.087+.082*gradient+.087*stripe+.085*hover*touch)*clarity;
   c+=(.018+.016*letters)*(noise-.5);
+  c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),monochrome);
   if(sd>-.058) {
     // A bright caustic rolls along the polished bevel.
     float inner=exp(-abs(sd)*87.);

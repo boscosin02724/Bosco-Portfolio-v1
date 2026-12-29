@@ -18,11 +18,12 @@ vec3 behind(vec2 p) {
   vec3 base=texture(room,p).rgb;
   float meadow=smoothstep(.43,.64,1.-p.y)*(1.-smoothstep(.03,.25,gallery));
   if(meadow>0.){
-    vec2 d=vec2(.92)*ratio/viewport;
+    vec2 d=vec2(1.46)*ratio/viewport;
     vec2 e=d*vec2(1.,-1.);
     vec3 soft=.25*(texture(room,p+d).rgb+texture(room,p-d).rgb+
                    texture(room,p+e).rgb+texture(room,p-e).rgb);
-    base=mix(base,soft,.44*meadow)+.085*meadow*soft;
+    // Retain the full-resolution grain. Only highlights scatter light.
+    base+=.14*meadow*max(soft-.105,vec3(0.));
   }
   return base;
 }
@@ -36,9 +37,23 @@ void main() {
     // The meadow particles keep their own coverage as the distant sky clears.
     float cover=texture(room,uv).a;
     vec3 c=behind(uv);
-    float read=smoothstep(.389,.539,gallery)*(1.-smoothstep(.59,.727,gallery));
-    float shade=ridge((screen.y-.67)*4.)*(1.-smoothstep(.44,.69,abs(screen.x-.5)));
-    if (aspect<.91) shade=ridge((screen.y-.601)*3.2);
+    // Put the foliage a little behind the focal plane of the travelling
+    // sculpture. The edges retain foreground glints and full detail.
+    float depthCue=smoothstep(.067,.161,gallery)*(1.-smoothstep(.477,.563,gallery));
+    if(depthCue>0.){
+      float core=exp(-dot(p,p)*4.8);
+      vec2 off=vec2(1./aspect,1.)*.0032;
+      vec2 inv=off*vec2(-1.,1.);
+      vec3 b=.25*(texture(room,uv+off).rgb+texture(room,uv-off).rgb+
+                  texture(room,uv+inv).rgb+texture(room,uv-inv).rgb);
+      c=mix(c,b,core*depthCue*.51);
+      float dusk=depthCue*(.13+.51*core);
+      c*=1.-dusk;
+      vec3 mist=mix(vec3(.048,.086,.095),vec3(.109,.064,.154),smoothstep(.21,.444,gallery));
+      c+=mist*depthCue*core*.43;
+    }
+    float read=smoothstep(.492,.569,gallery)*(1.-smoothstep(.59,.727,gallery));
+    float shade=ridge((screen.y-.78)*7.)*(1.-smoothstep(.32,.52,abs(screen.x-.5)));
     c*=1.-.68*read*shade;
     c*=1.-.72*smoothstep(.32,.503,abs(screen.y-.5));
     result=vec4(c,cover);
@@ -104,7 +119,7 @@ void main() {
   c+=vec3(.88,.93,1.)*join;
   c+=noise*.013;
   float transmit=mix(mainFace ? .922 : mix(.725,.89,exposure),.978,focus);
-  float alpha=develop()*(1.-smoothstep(.32,1.,withdraw()));
+  float alpha=develop()*(1.-smoothstep(.39,.93,assembly()));
   float density=glass*mix(transmit,1.,wall);
   vec3 halo=pearl*(.076*wall*caustic+.55*join);
   result=vec4((c*density+halo*(1.-glass))*alpha,density*alpha);

@@ -25,7 +25,7 @@ import glowFragment from "./glow.frag?raw";
 import waterFragment from "./glassPool.frag?raw";
 
 export type Frame = {
-  category: number; sectionBlend: number;
+  dolly?: number; category: number; sectionBlend: number; scenery: number;
   progress: number; opening: number; gallery: number; reveal: number; selected?: string; reel?: HTMLVideoElement;
   leaving?: { list: Exhibit[]; track: number; category: number };
   list: Exhibit[]; time: number; direction: number; track: number; flow: number;
@@ -46,7 +46,8 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
   const grain = noiseTexture(gpu);
   const scans = createLandscapes(gpu, wake);
   const space = pointField+"\n"+specimen;
-  const projection = createReel(gpu,textures,space,scans.field,grain);
+  const scene = gpu.target(true,true);
+  const projection = createReel(gpu,textures,space,scans.field,grain,scene);
   const dispose = () => { projection.dispose(); imprints.dispose(); scans.dispose(); gl.deleteTexture(grain); textures.dispose(); gpu.dispose(); };
   const sky = gpu.program(quad, atmosphereFragment);
   const cloud = gpu.program(samples, splat, space);
@@ -58,7 +59,6 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
   const blur = gpu.program(quad, glowFragment);
   const pool = gpu.program(quad, waterFragment);
 
-  const scene = gpu.target(true,true);
   const horizontal = gpu.target(), glow = gpu.target();
   try {
     projection.check();
@@ -74,7 +74,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     if (!w || !h) return;
     height = h;
     aspect = w / h;
-    pixelRatio = Math.min(devicePixelRatio, 1.8, Math.sqrt(2400000 / w / h)) * scale;
+    pixelRatio = Math.min(Math.max(1,devicePixelRatio * scale), 2, Math.sqrt(3100000 / w / h));
     canvas.width = Math.max(1, Math.round(w * pixelRatio));
     canvas.height = Math.max(1, Math.round(h * pixelRatio));
     halfW = Math.ceil(canvas.width / 5);
@@ -98,10 +98,12 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     if (gl.isContextLost() || !width) return;
     const { list, track, flow, time, direction, arrival, idle } = frame;
     const t = flow - Math.floor(flow);
-    const route = scans.sequence(
-      frame.category,frame.leaving?.category ?? frame.category,frame.sectionBlend
-    );
+    // Always sample the same pair of scans on the return trip.
+    // Decreasing the coordinate rewinds every individual particle path.
+    const lower=Math.floor(frame.scenery);
+    const route=scans.sequence(Math.ceil(frame.scenery),lower,frame.scenery-lower);
     const { from,to,blend,key,fill,blue } = route;
+    const dolly=frame.dolly ?? 0;
     const phase = time * .098 + flow * .64;
     const eyeX = frame.x * .112 + idle * Math.sin(time * .27) * .021 + direction * .042;
     const eyeY = -frame.y * .078 + idle * Math.cos(time * .38) * .009;
@@ -116,7 +118,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
       p.set("speed", direction);
       p.set("travel", t);
       p.set("arrival", arrival);
-      const growth=from!==to && to===0 ? blend : (frame.gallery-.733)/.237;
+      const growth=Math.min((frame.gallery-.733)/.237,from===0 ? 1-blend : 1);
       p.set("gardenEntry",Math.max(0,Math.min(1,growth)));
       p.pair("eye", eyeX, eyeY);
       p.vec3("key", key);
@@ -177,6 +179,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     configure(cloud);
     cloud.set("pixelScale",Math.sqrt(sampleStep * canvas.width * canvas.height / 960000));
     cloud.set("change",blend);
+    cloud.set("dolly",dolly);
     cloud.set("arrivalPath",frame.gallery);
     cloud.set("course",Math.sign(to-from));
     cloud.int("landscape",from);
@@ -197,6 +200,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE,gl.ONE);
     configure(rays);
+    rays.set("dolly",dolly);
     gl.drawArrays(gl.LINES,0,2*1700);
     configure(signals);
     gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
@@ -221,11 +225,11 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     // Horizontal browsing follows the curved rail, while a change of
     // discipline carries the entire previous row up or down in depth.
     const {leaving,sectionBlend}=frame;
-    const slide=sectionBlend*sectionBlend*(3-2*sectionBlend);
+    const slide=sectionBlend;
     const sign=leaving ? Math.sign(frame.category-leaving.category) : 0;
     function drawRow(items: Exhibit[], position: number, rise: number, exposure: number, outgoing: boolean, distance: number) {
       const current=Math.round(position);
-      panel.set("exposure",exposure);
+      panel.set("exposure",exposure*Math.min(1,Math.max(0,(.82-dolly)*7)));
       const reflection=Math.max(0,1-Math.abs(rise)/.105);
       panel.set("reflection",reflection);
       for (const step of [0,-1,1,-2,2]) {
@@ -253,16 +257,18 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
         panel.sample("behind",1,scans.field.color);
         panel.sample("artwork",0,asset.texture);
         panel.set("letters",label.texture ? prominence*Math.min(1,reveal*3.6) : 0);
-        // The museum title is baked into the centre of the source.
-        // Use a detail of the left glass flower, including on the poster.
+        panel.set("monochrome",item.slug==="buccellati-hj-vip-dinner" ? 1 : 0);
+        // Isolate the left bloom in the film and the upper petals in the portrait still.
         const macro=item.slug==="poly-mgm-museum-luminous-brilliance";
         const wide=asset.ratio>aspectOfPrint;
-        const magnification=macro ? (wide ? .596 : .68) : 1;
+        const magnification=macro ? (wide ? .585 : .57) : 1;
         panel.pair("crop",magnification*Math.min(1,aspectOfPrint/asset.ratio),magnification*Math.min(1,asset.ratio/aspectOfPrint));
-        panel.pair("focal",macro ? (wide ? .16 : .354) : .5,macro ? (wide ? .646 : .20) : .5);
+        panel.pair("focal",macro ? (wide ? .16 : .33) : .5,macro ? (wide ? .65 : .19) : .5);
         panel.pair("cursor",glass.cursorX,glass.cursorY);
         panel.set("hover",focus);
         panel.set("side",glass.side);
+        // Only move the projected surface, leaving its focus target stable.
+        glass.center[2]-=dolly;
         panel.vec3("center",glass.center);
         panel.vec3("right",glass.right);
         panel.vec3("up",glass.up);
@@ -281,7 +287,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
           imprint.set("hover",focus);
           imprint.set("reveal",reveal);
           imprint.set("lines",label.lines);
-          imprint.set("exposure",exposure*prominence*prominence);
+          imprint.set("exposure",exposure*prominence*prominence*Math.min(1,Math.max(0,(.66-dolly)*6)));
           gl!.drawArraysInstanced(gl!.TRIANGLES,0,6,2);
           gl!.depthMask(true);
           gl!.blendFuncSeparate(gl!.ONE,gl!.ONE_MINUS_SRC_ALPHA,gl!.ONE,gl!.ZERO);
@@ -296,12 +302,12 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
       return t*t*(3-2*t);
     };
     if(leaving && slide<.85) {
-      drawRow(leaving.list,leaving.track,sign*slide*.11,printLight(1-slide),true,-.57*slide);
+      drawRow(leaving.list,leaving.track,sign*slide*.46,printLight(1-slide),true,(sign>0 ? -.38 : .83)*slide);
     }
     const enter=Math.min(1,Math.max(0,(frame.gallery-.83)/.17));
     const lift=1-enter*enter*(3-2*enter);
     const exposure=leaving ? printLight(slide) : 1;
-    drawRow(list,track,sign*(slide-1)*.10-.075*lift,exposure*(1-lift*lift),false,1.43*(1-slide)+2.4*lift);
+    drawRow(list,track,sign*(slide-1)*.46-.075*lift,exposure*(1-lift*lift),false,(sign>0 ? .83 : -.38)*(1-slide)+2.4*lift);
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     scene.resolve();

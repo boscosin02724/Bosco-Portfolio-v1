@@ -45,7 +45,7 @@ export const thumbnailFor=(p:typeof work[number])=>posters[p.slug] ? "/thumbs/st
 const plates: Record<string,string> = {
   "dj-snake-live-in-hong-kong":"/projects/dj-snake/stage-aerial.webp",
   "mplus-gala":"/projects/mplus/gallery-dinner.webp",
-  "hahalulu-mgm-macau":"/projects/hahalulu/entrance.jpg"
+  "hahalulu-mgm-macau":hahalulu.image
 };
 export const plateFor=(item:Exhibit)=>plates[item.slug]??posterFor(item);
 

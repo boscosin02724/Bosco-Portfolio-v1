@@ -13,3 +13,4 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
     </ReactLenis>
   </React.StrictMode>,
 );
+import "./case-art.css";

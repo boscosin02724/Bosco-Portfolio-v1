@@ -148,7 +148,7 @@ export function ThreeDAnimationProjectPage() {
           <div className="animation-backdrop-collage" aria-hidden="true">
             <img className="animation-backdrop-image animation-backdrop-image-one" src={animationProjects[0].image} alt="" />
             <img className="animation-backdrop-image animation-backdrop-image-two" src={animationProjects[4].image} alt="" />
-            <img className="animation-backdrop-image animation-backdrop-image-three" src={animationProjects[5].image} alt="" />
+            <img className="animation-backdrop-image animation-backdrop-image-three" src={animationProjects[2].image} alt="" />
             <AnimatePresence mode="sync">
               {hoveredProject ? (
                 <motion.img
