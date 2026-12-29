@@ -6,7 +6,7 @@ import { build } from "vite";
 const source = resolve("public");
 const output = resolve("dist");
 await build({build:{copyPublicDir:false}});
-const excluded = new Set(["reel-1080.mp4","reel-desktop.mp4","bo-desktop.mp4","bo-mobile.mp4","storytelling","thumbnails",
+const excluded = new Set(["reel-1080.mp4","reel-desktop.mp4","bo-desktop.mp4","bo-mobile.mp4","storytelling","thumbnails/nav",
   "fonts/tt-mussels-trial-demibold.otf","brands/sources.json","brands/additional-sources.json"]);
 await cp(source, output, {
   recursive:true,
@@ -25,7 +25,9 @@ const pages = [
   "bosideng-50th-anniversary-exhibition", "hahalulu-mgm-macau", "mplus-gala",
   "dj-snake-live-in-hong-kong", "french-may-monalisa-merch", "3d-animation",
   "vividly-hong-kong", "buccellati-hj-vip-dinner", "poly-mgm-museum-luminous-brilliance",
-  "tiffany-macau-2027", "social-media-post-design"
+  "tiffany-macau-2027", "social-media-post-design",
+  "the-darkroom", "the-liberation", "modify-him", "billies-escape-airpod",
+  "fragments-of-memory", "doraemon-animation-fanmade"
 ];
 const html=await readFile("dist/index.html","utf8");
 for(const route of ["about",...pages.map(slug=>"projects/"+slug)]){

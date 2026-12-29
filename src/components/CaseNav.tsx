@@ -1,6 +1,7 @@
 import { ArrowUpRight, ChevronUp, ChevronDown } from "lucide-react";
 import {useState,useLayoutEffect,useRef} from "react";
-export const groups=["all projects","exhibitions","events","identity","motion"];
+import { groups as sections } from "./catalog";
+export const groups=sections.map(name=>name.toLowerCase());
 export function CaseNav({filter=0,choose}:{filter?:number;choose?:(i:number)=>void}){
  const [panel,set]=useState("");
  const nav=useRef<HTMLElement>(null);
@@ -52,9 +53,9 @@ export function CaseNav({filter=0,choose}:{filter?:number;choose?:(i:number)=>vo
  }} onKeyDown={e=>{if(e.key==="Escape")set("")}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))set("")}}>
  <a href="/">home</a>
  <div><button aria-expanded={panel==="categories"} onClick={()=>set(panel==="categories"?"":"categories")}>[ {panel==="categories"?<ChevronUp className="folio-icon" aria-hidden="true" />:<ChevronDown className="folio-icon" aria-hidden="true" />} ]　{groups[filter]}</button>
- {panel==="categories"&&<div className="folio-options">{groups.map((g,i)=><a key={g} href={"/?category="+i+"#work"} onClick={e=>{if(choose){e.preventDefault();choose(i)}set("")}}>{g}</a>)}</div>}</div>
- <div className="folio-links"><a href="/#work">projects,</a> <a href="/about">about,</a> <button onClick={()=>set(panel==="contact"?"":"contact")}>contact,</button> <a href="/BOSCOSIN_CV_26JUL.pdf">résumé <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>
+ {panel==="categories"&&<div className="folio-options">{groups.map((g,i)=><a key={g} href={"/?category="+i+"#work"} onClick={e=>{if(choose && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey){e.preventDefault();choose(i)}set("")}}>{g}</a>)}</div>}</div>
+ <div className="folio-links"><a href="/#index">projects,</a> <a href="/about">about,</a> <button onClick={()=>set(panel==="contact"?"":"contact")}>contact,</button> <a href="/BOSCOSIN_CV_26JUL.pdf">résumé <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>
  <div><button aria-expanded={panel==="menu"} onClick={()=>set(panel==="menu"?"":"menu")}>{panel==="menu"?"close":"menu"}</button>
- {panel==="menu"&&<div className="folio-options folio-menu" onClick={()=>set("")}><a href="/#work">projects</a><a href="/about">about</a><button onClick={e=>{e.stopPropagation();set("contact")}}>contact</button><a href="/showreel.mp4">showreel <ArrowUpRight className="folio-icon" aria-hidden="true" /></a><a href="https://bc813323.boscography.pages.dev/">photography <ArrowUpRight className="folio-icon" aria-hidden="true" /></a><a href="/BOSCOSIN_CV_26JUL.pdf">résumé <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>}</div>{panel==="about"&&<div className="nav-info">Bosco Sin<br/>Brand identity, motion design and spatial storytelling.</div>}
+ {panel==="menu"&&<div className="folio-options folio-menu" onClick={()=>set("")}><a href="/#index">projects</a><a href="/about">about</a><button onClick={e=>{e.stopPropagation();set("contact")}}>contact</button><a href="/#reel">showreel <ArrowUpRight className="folio-icon" aria-hidden="true" /></a><a href="https://bc813323.boscography.pages.dev/">photography <ArrowUpRight className="folio-icon" aria-hidden="true" /></a><a href="/BOSCOSIN_CV_26JUL.pdf">résumé <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>}</div>{panel==="about"&&<div className="nav-info">Bosco Sin<br/>Brand identity, motion design and spatial storytelling.</div>}
  {panel==="contact"&&<div className="nav-info"><a href="https://www.linkedin.com/in/bosco-wing-pong-sin-51201b309">LinkedIn <ArrowUpRight className="folio-icon" aria-hidden="true" /></a>　<a href="https://www.instagram.com/bosco.wpsin/">Instagram <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>}</nav>
 }

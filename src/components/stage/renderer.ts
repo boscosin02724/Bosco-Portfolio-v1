@@ -1,0 +1,334 @@
+import type { Exhibit } from "../catalog";
+import { createSurface, type Shader } from "./gpu";
+import { createImprints } from "./imprints";
+import imprintVertex from "./imprint.vert?raw";
+import imprintFragment from "./imprint.frag?raw";
+import { createTextures } from "./textures";
+import { noiseTexture } from "./scan";
+import { createLandscapes } from "./landscapes";
+import { createReel } from "./reel";
+import specimen from "./specimen.glsl?raw";
+import { pose, aspectOfPrint } from "./panel";
+import pointField from "./field.glsl?raw";
+import canopyVertex from "./canopy.vert?raw";
+import samples from "./cloud.vert?raw";
+import splat from "./cloud.frag?raw";
+import rayVertices from "./rays.vert?raw";
+import rayFragment from "./rays.frag?raw";
+import signalVertex from "./signals.vert?raw";
+import signalFragment from "./signals.frag?raw";
+import atmosphereFragment from "./void.frag?raw";
+import panelVertex from "./panel.vert?raw";
+import panelFragment from "./panel.frag?raw";
+import quad from "./screen.vert?raw";
+import glowFragment from "./glow.frag?raw";
+import waterFragment from "./glassPool.frag?raw";
+
+export type Frame = {
+  category: number; sectionBlend: number;
+  progress: number; opening: number; gallery: number; reveal: number; selected?: string; reel?: HTMLVideoElement;
+  leaving?: { list: Exhibit[]; track: number; category: number };
+  list: Exhibit[]; time: number; direction: number; track: number; flow: number;
+  x: number; y: number; hover: number; left: number; right: number;
+  trailX: number; trailY: number; presence: number; impulse: number;
+  arrival: number; idle: number; video?: HTMLVideoElement;
+};
+export const wrap = (i: number, length: number) => (i % length + length) % length;
+
+export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
+  const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
+  if (!gl) return null;
+  const gpu = createSurface(gl);
+  const imprints = createImprints(gpu, wake);
+  const textures = createTextures(gpu, wake);
+  const root = canvas.parentElement!;
+  const links = [".wing-left", ".exhibit-art", ".wing-right"].map(sel => root.querySelector<HTMLElement>(sel));
+  const grain = noiseTexture(gpu);
+  const scans = createLandscapes(gpu, wake);
+  const space = pointField+"\n"+specimen;
+  const projection = createReel(gpu,textures,space,scans.field,grain);
+  const dispose = () => { projection.dispose(); imprints.dispose(); scans.dispose(); gl.deleteTexture(grain); textures.dispose(); gpu.dispose(); };
+  const sky = gpu.program(quad, atmosphereFragment);
+  const cloud = gpu.program(samples, splat, space);
+  const canopy = gpu.program(canopyVertex,splat,space);
+  const rays = gpu.program(rayVertices, rayFragment, pointField);
+  const signals = gpu.program(signalVertex, signalFragment, pointField);
+  const imprint = gpu.program(imprintVertex, imprintFragment);
+  const panel = gpu.program(panelVertex, panelFragment);
+  const blur = gpu.program(quad, glowFragment);
+  const pool = gpu.program(quad, waterFragment);
+
+  const scene = gpu.target(true,true);
+  const horizontal = gpu.target(), glow = gpu.target();
+  try {
+    projection.check();
+    for (const p of [sky, cloud, canopy, rays, signals, panel, imprint, blur, pool]) p.check();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+
+  let axis = 0, width = 0, height = 0, wing = 0, aspect = 1, seam = 0;
+  let pixelRatio = 1, halfW = 0, halfH = 0, sampleStep = 1;
+  const resize = (w: number, h: number, scale: number) => {
+    if (!w || !h) return;
+    height = h;
+    aspect = w / h;
+    pixelRatio = Math.min(devicePixelRatio, 1.8, Math.sqrt(2400000 / w / h)) * scale;
+    canvas.width = Math.max(1, Math.round(w * pixelRatio));
+    canvas.height = Math.max(1, Math.round(h * pixelRatio));
+    halfW = Math.ceil(canvas.width / 5);
+    halfH = Math.ceil(canvas.height / 5);
+    scene.resize(canvas.width, canvas.height);
+    horizontal.resize(halfW, halfH);
+    glow.resize(halfW, halfH);
+    const portrait = Math.max(0, Math.min(1, (1.53 - aspect) / 1.05));
+    axis = .443 - .007 * portrait;
+    width = Math.min(h < 520 ? .564 : .601, aspect * (.392 + portrait * .309));
+    wing = Math.max(.358, width / (2 * aspect) + .073);
+    seam = Math.max(.595, axis + width / (2 * aspectOfPrint) + .029);
+    sampleStep = scale < .79 ? 3 : scale < .93 || w < 760 ? 2 : 1;
+    scans.resize(canvas.width, canvas.height, sampleStep);
+    root.style.setProperty("--frame", width * h + "px");
+    root.style.setProperty("--axis", axis * h + "px");
+    root.style.setProperty("--wing", (1 / 2 - wing) * w + "px");
+  };
+
+  const draw = (frame: Frame) => {
+    if (gl.isContextLost() || !width) return;
+    const { list, track, flow, time, direction, arrival, idle } = frame;
+    const t = flow - Math.floor(flow);
+    const route = scans.sequence(
+      frame.category,frame.leaving?.category ?? frame.category,frame.sectionBlend
+    );
+    const { from,to,blend,key,fill,blue } = route;
+    const phase = time * .098 + flow * .64;
+    const eyeX = frame.x * .112 + idle * Math.sin(time * .27) * .021 + direction * .042;
+    const eyeY = -frame.y * .078 + idle * Math.cos(time * .38) * .009;
+    const use = (p: Shader) => {
+      p.use();
+      p.set("time", time);
+      p.set("phase", phase);
+      p.set("axis", axis);
+      p.set("width", width);
+      p.set("aspect", aspect);
+      p.set("seam", seam);
+      p.set("speed", direction);
+      p.set("travel", t);
+      p.set("arrival", arrival);
+      const growth=from!==to && to===0 ? blend : (frame.gallery-.733)/.237;
+      p.set("gardenEntry",Math.max(0,Math.min(1,growth)));
+      p.pair("eye", eyeX, eyeY);
+      p.vec3("key", key);
+      p.vec3("fill", fill);
+    };
+    const floor = axis - seam;
+    const ratio = Math.min(1.92,Math.max(.84,pixelRatio));
+    const configure = (p: Shader) => {
+      use(p);
+      p.pair("pointer",frame.x*aspect,-frame.y);
+      p.pair("wake",frame.trailX*aspect, -frame.trailY);
+      p.set("presence",frame.presence);
+      p.set("impulse",frame.impulse);
+      p.set("ratio",ratio);
+      p.set("angle",-.058*direction);
+      if(p===rays) p.sample("grain",1,grain);
+    };
+
+    const drawPassage = () => {
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+      gl.viewport(0,0,canvas.width,canvas.height);
+      gl.disable(gl.DEPTH_TEST);
+      const undergrowth=()=>{
+        configure(canopy);
+        canopy.set("gallery",frame.gallery);
+        canopy.set("pixelScale",Math.sqrt(sampleStep * canvas.width * canvas.height / 966000));
+        scans.render(2);
+      };
+      projection.project(frame,route,()=>scans.bindPaths(from,to),ratio,configure,undergrowth);
+      gl.bindVertexArray(null);
+    };
+    if (frame.gallery < .606) {
+      // Warm the first three prints behind the film. The loader measures
+      // actual readiness, not the download of the full-length movie.
+      const first=list[wrap(Math.round(track),list.length)];
+      const print=textures.artwork(first);
+      imprints.get(first);
+      for (const d of [-1,1]) {
+        const next=list[wrap(Math.round(track)+d,list.length)];
+        textures.artwork(next);
+        imprints.get(next);
+      }
+      const film=frame.reel;
+      const preview=film && film.readyState>=2 ? 1 : film?.error ?
+        Number(textures.image("/thumbs/reel-cover.jpg").ready) : film?.readyState ? .4 : 0;
+      const progress = .15+.20*Number(print.ready)+.30*Number(scans.ready(frame.category))+.35*preview;
+      drawPassage();
+      textures.prune();
+      return {ready:true, progress, lettered:""};
+    }
+
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+    scans.field.bind();
+    gl.clearColor(0,0,0,0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    configure(cloud);
+    cloud.set("pixelScale",Math.sqrt(sampleStep * canvas.width * canvas.height / 960000));
+    cloud.set("change",blend);
+    cloud.set("arrivalPath",frame.gallery);
+    cloud.set("course",Math.sign(to-from));
+    cloud.int("landscape",from);
+    cloud.int("incoming",0);
+    scans.render(from);
+    if (from!==to) {
+      cloud.int("landscape",to);
+      cloud.int("incoming",1);
+      scans.render(to);
+    }
+
+    scene.bind();
+    gl.disable(gl.BLEND);
+    configure(sky);
+    sky.sample("field",0,scans.field.color);
+    sky.set("blue",blue);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE,gl.ONE);
+    configure(rays);
+    gl.drawArrays(gl.LINES,0,2*1700);
+    configure(signals);
+    gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);
+    const gap = Math.max(25, Math.min(42, height * .042));
+    const columns = Math.ceil(aspect * height / gap) + 4;
+    const rows = Math.ceil(height / gap) + 4;
+    signals.pair("grid", columns, rows);
+    signals.int("columns", columns);
+    signals.set("gap", gap / height);
+    gl.drawArrays(gl.POINTS, 0, columns * rows);
+    gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ZERO);
+
+    gl.enable(gl.DEPTH_TEST);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    use(imprint);
+    use(panel);
+    panel.set("floorY", floor);
+    panel.set("printHeight", width / aspectOfPrint);
+    panel.set("edgeUnit", 1 / (width * height));
+    const camera = { width, height, aspect, wing, eyeX, eyeY };
+    let loaded = false, lettered = "";
+    // Horizontal browsing follows the curved rail, while a change of
+    // discipline carries the entire previous row up or down in depth.
+    const {leaving,sectionBlend}=frame;
+    const slide=sectionBlend*sectionBlend*(3-2*sectionBlend);
+    const sign=leaving ? Math.sign(frame.category-leaving.category) : 0;
+    function drawRow(items: Exhibit[], position: number, rise: number, exposure: number, outgoing: boolean, distance: number) {
+      const current=Math.round(position);
+      panel.set("exposure",exposure);
+      const reflection=Math.max(0,1-Math.abs(rise)/.105);
+      panel.set("reflection",reflection);
+      for (const step of [0,-1,1,-2,2]) {
+        const delta=current+step-position;
+        if(Math.abs(delta)>1.52 || (step && items.length===1)) continue;
+        const focus=outgoing?0:step===0?frame.hover:step===-1?frame.left:step===1?frame.right:0;
+        const glass=pose(camera,frame,delta,focus,rise,distance);
+        if(!outgoing) {
+          if(Math.abs(step)<=1) glass.project(links[step+1]);
+          if(!step) {
+            const gap=(!leaving ? Math.round(glass.gap) : 0)+"px";
+            if(root.style.getPropertyValue("--tilt-gap")!==gap) root.style.setProperty("--tilt-gap",gap);
+          }
+        }
+        const item=items[wrap(current+step,items.length)];
+        const label=imprints.get(item);
+        const asset=textures.artwork(item,!outgoing && !step ? frame.video : undefined);
+        if(!step && !outgoing) {
+          loaded=asset.ready;
+          if (loaded && (label.texture || label.failed)) lettered=item.slug;
+        }
+        if(!asset.ready || exposure<=.001) continue;
+        const prominence=1-glass.side;
+        const reveal=outgoing || (frame.selected && frame.selected!==item.slug) ? 1 : frame.reveal;
+        panel.sample("behind",1,scans.field.color);
+        panel.sample("artwork",0,asset.texture);
+        panel.set("letters",label.texture ? prominence*Math.min(1,reveal*3.6) : 0);
+        // The museum title is baked into the centre of the source.
+        // Use a detail of the left glass flower, including on the poster.
+        const macro=item.slug==="poly-mgm-museum-luminous-brilliance";
+        const wide=asset.ratio>aspectOfPrint;
+        const magnification=macro ? (wide ? .596 : .68) : 1;
+        panel.pair("crop",magnification*Math.min(1,aspectOfPrint/asset.ratio),magnification*Math.min(1,asset.ratio/aspectOfPrint));
+        panel.pair("focal",macro ? (wide ? .16 : .354) : .5,macro ? (wide ? .646 : .20) : .5);
+        panel.pair("cursor",glass.cursorX,glass.cursorY);
+        panel.set("hover",focus);
+        panel.set("side",glass.side);
+        panel.vec3("center",glass.center);
+        panel.vec3("right",glass.right);
+        panel.vec3("up",glass.up);
+        gl!.drawArraysInstanced(gl!.TRIANGLES,0,6*8*5,focus>.001 ? 3 : reflection>.001 ? 2 : 1);
+        if (label.texture && prominence>.01 && reveal>.001) {
+          // Preserve the pane's alpha so the separate water pass never
+          // displaces the projected lettering or its shadow.
+          gl!.blendFuncSeparate(gl!.ONE,gl!.ONE_MINUS_SRC_ALPHA,gl!.ZERO,gl!.ONE);
+          gl!.depthMask(false);
+          imprint.use();
+          imprint.sample("imprint",0,label.texture);
+          imprint.pair("cursor",glass.cursorX,glass.cursorY);
+          imprint.vec3("center",glass.center);
+          imprint.vec3("right",glass.right);
+          imprint.vec3("up",glass.up);
+          imprint.set("hover",focus);
+          imprint.set("reveal",reveal);
+          imprint.set("lines",label.lines);
+          imprint.set("exposure",exposure*prominence*prominence);
+          gl!.drawArraysInstanced(gl!.TRIANGLES,0,6,2);
+          gl!.depthMask(true);
+          gl!.blendFuncSeparate(gl!.ONE,gl!.ONE_MINUS_SRC_ALPHA,gl!.ONE,gl!.ZERO);
+          panel.use();
+        }
+      }
+    }
+    // Keep both prints present at the midpoint. The departing piece
+    // clears the title before the new one takes over its light.
+    const printLight = (n:number) => {
+      const t=Math.max(0,Math.min(1,(n-.15)/.63));
+      return t*t*(3-2*t);
+    };
+    if(leaving && slide<.85) {
+      drawRow(leaving.list,leaving.track,sign*slide*.11,printLight(1-slide),true,-.57*slide);
+    }
+    const enter=Math.min(1,Math.max(0,(frame.gallery-.83)/.17));
+    const lift=1-enter*enter*(3-2*enter);
+    const exposure=leaving ? printLight(slide) : 1;
+    drawRow(list,track,sign*(slide-1)*.10-.075*lift,exposure*(1-lift*lift),false,1.43*(1-slide)+2.4*lift);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    scene.resolve();
+    // Diffuse light and ripple only the reflected surfaces.
+    blur.use();
+    horizontal.bind();
+    blur.sample("field", 0, scene.color);
+    blur.pair("stepUV", 1.25 / halfW, 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    glow.bind();
+    blur.sample("field", 0, horizontal.color);
+    blur.pair("stepUV", 0, 1.25 / halfH);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    use(pool);
+    pool.set("height", height);
+    pool.set("presence", frame.presence);
+    pool.set("impulse", frame.impulse);
+    pool.pair("pointer", frame.x * aspect, -frame.y);
+    pool.sample("field", 0, scene.color);
+    pool.sample("glow", 1, glow.color);
+    pool.pair("touch", frame.x * aspect, Math.max(.03, frame.y + axis - seam));
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    if (frame.gallery<1 || from!==to) drawPassage();
+    textures.prune();
+    return {ready:loaded || frame.gallery<1, progress:1, lettered};
+  };
+  return { draw, resize, dispose };
+}

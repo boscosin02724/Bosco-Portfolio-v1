@@ -25,13 +25,13 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
   const card = rect || new DOMRect(viewport.width*.85,viewport.height*.91,48,32);
   // Move the whole page from the card's top edge. The hero and the
   // page mask grow together, so details come in below a short mobile cover.
-  const inset = `inset(0px ${viewport.width-card.right}px ${viewport.height-card.height}px ${card.left}px round 2.5px)`;
+  const inset = `inset(0px ${viewport.width-card.right}px ${viewport.height-card.height}px ${card.left}px)`;
   const mask = animate(layer,[
     {clipPath:inset,transform:`translateY(${card.top}px)`},
-    {clipPath:"inset(0px 0px 0px 0px round 0px)",transform:"translateY(0px)"}
+    {clipPath:"inset(0px 0px 0px 0px)",transform:"translateY(0px)"}
   ]);
   const fade = [{opacity:1},{opacity:0,offset:.7},{opacity:0}];
-  rail.querySelectorAll(".index-title,.index-meta,.archive-foot,.folio-nav").forEach(node=>animate(node,fade));
+  rail.querySelectorAll(".exhibit-caption,.view-piece,.playback-tools,.category-tools,.folio-nav").forEach(node=>animate(node,fade));
   const box=(b:DOMRect)=>({
     width:b.width+"px",height:b.height+"px",
     transform:`translate3d(${b.left}px,${b.top}px,0)`
@@ -89,54 +89,12 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
   }
   const reveal=[{opacity:0},{opacity:0,offset:.46},{opacity:1}];
   layer.querySelectorAll(".case-hero-overlay,.folio-nav").forEach(node=>animate(node,reveal,"linear"));
-  // The scroll engine is the only writer of gallery transforms. Fly a
-  // single cropped poster between each pair of stationary endpoints.
-  const bridge=document.createElement("div");
-  bridge.className="project-flights";
-  bridge.setAttribute("aria-hidden","true");
-  if(strip){
-    const actions=strip.querySelector(".project-strip-actions");
-    if(actions) animate(actions,reveal,"linear");
-    const cards = new Map(Array.from(rail.querySelectorAll<HTMLAnchorElement>(".vertical-stage a"),
-      card=>[card.href,card] as const));
-    const flights=Array.from(strip.querySelectorAll<HTMLAnchorElement>("nav a"),tile=>{
-      const source=cards.get(tile.href);
-      const start=source?.getBoundingClientRect();
-      const target=tile.getBoundingClientRect();
-      const poster=tile.querySelector("img");
-      const scale=source && start ? start.width/source.offsetWidth : 1;
-      const blur=parseFloat(source?.style.filter.match(/[0-9.]+/)?.[0] ?? "0")*scale;
-      return {tile,source,start,target,poster,scale,blur};
-    });
-    root.append(bridge);
-    flights.forEach(({tile,source,start,target,poster,scale,blur},i)=>{
-      const opacity=tile.hasAttribute("aria-current")?1:.72;
-      if(!source || source.style.visibility==="hidden" || source===origin || !start || start.bottom < 0 || start.top > viewport.height || !target.width || !poster || !duration){
-        animate(tile,[{opacity:0,transform:"translateY(12px)"},{opacity:0,offset:.4},{opacity,transform:"none"}]);
-        return;
-      }
-      const image=poster.cloneNode(false) as HTMLImageElement;
-      bridge.append(image);
-      const easing=`cubic-bezier(${.46+i*.015},.01,.12,1)`;
-      const gray=source.pathname.endsWith("/buccellati-hj-vip-dinner")?"grayscale(1) ":"";
-      // Hold still at both ends while handing off the same pixels.
-      animate(source,[{opacity:1},{opacity:1,offset:.032},{opacity:0,offset:.035},{opacity:0}],easing);
-      animate(tile,[{opacity:0},{opacity:0,offset:.97},{opacity}],easing);
-      animate(image,[
-        {...box(start),opacity:0,borderRadius:2.5*scale+"px",filter:gray+"blur("+blur+"px)"},
-        {...box(start),opacity:1,offset:.035},
-        {...box(target),opacity,offset:.97},
-        {...box(target),opacity:0,borderRadius:"1px",filter:gray+"blur(0px)"}
-      ],easing);
-    });
-  }
+  if(strip) animate(strip,reveal,"linear");
   return {
     finished: mask.finished.catch(()=>{}),
     reverse: ()=>animations.forEach(a=>a.reverse()),
     dispose: ()=>{
       animations.forEach(a=>a.cancel());
-
-      bridge.remove();
       preview?.remove();
       layer.classList.remove("morphing");
       root.classList.remove("in-flight");

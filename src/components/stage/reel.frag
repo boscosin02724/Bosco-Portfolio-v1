@@ -1,0 +1,111 @@
+uniform sampler2D film;
+uniform sampler2D room;
+uniform vec2 pixel;
+uniform vec2 viewport;
+uniform float ratio;
+uniform float exposure;
+uniform float softness;
+in vec2 tex;
+in vec2 sheet;
+out vec4 result;
+
+float noiseAt(vec2 p) {return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+float ridge(float d) {return exp(-d*d);}
+vec3 filmAt(vec2 p) {
+  return texture(film,1.-abs(mod(p,2.)-1.)).rgb;
+}
+vec3 behind(vec2 p) {
+  vec3 base=texture(room,p).rgb;
+  float meadow=smoothstep(.43,.64,1.-p.y)*(1.-smoothstep(.03,.25,gallery));
+  if(meadow>0.){
+    vec2 d=vec2(.92)*ratio/viewport;
+    vec2 e=d*vec2(1.,-1.);
+    vec3 soft=.25*(texture(room,p+d).rgb+texture(room,p-d).rgb+
+                   texture(room,p+e).rgb+texture(room,p-e).rgb);
+    base=mix(base,soft,.44*meadow)+.085*meadow*soft;
+  }
+  return base;
+}
+
+void main() {
+  vec2 uv=gl_FragCoord.xy/viewport;
+  vec2 screen=vec2(uv.x,1.-uv.y);
+  vec2 p=(screen-.5)*vec2(aspect,1.);
+  float noise=noiseAt(gl_FragCoord.xy+floor(time*9.))-.5;
+  if (backing>.5) {
+    // The meadow particles keep their own coverage as the distant sky clears.
+    float cover=texture(room,uv).a;
+    vec3 c=behind(uv);
+    float read=smoothstep(.389,.539,gallery)*(1.-smoothstep(.59,.727,gallery));
+    float shade=ridge((screen.y-.67)*4.)*(1.-smoothstep(.44,.69,abs(screen.x-.5)));
+    if (aspect<.91) shade=ridge((screen.y-.601)*3.2);
+    c*=1.-.68*read*shade;
+    c*=1.-.72*smoothstep(.32,.503,abs(screen.y-.5));
+    result=vec4(c,cover);
+    return;
+  }
+
+  vec2 grad=max(fwidth(sheet)*ratio,vec2(.00001));
+  vec2 distanceToEdge=min(sheet,1.-sheet)/grad;
+  float d=min(distanceToEdge.x,distanceToEdge.y);
+  vec2 n=sign(sheet-.5)*vec2(1.-step(distanceToEdge.y,distanceToEdge.x),step(distanceToEdge.y,distanceToEdge.x));
+  if(d< -7.) discard;
+  bool mainFace=depth<.2;
+  float glass=smoothstep(-.52,.56,d);
+  float corner=max(distanceToEdge.x,distanceToEdge.y);
+  float join=ridge(length(distanceToEdge)*.72);
+  float hot=pow(.5+.5*sin(time*.57+dot(p,vec2(8.1,-6.7))+.55*plate+3.7*drift.x),3.);
+  float touch=exp(-16.*dot(p-drift*vec2(aspect,1.),p-drift*vec2(aspect,1.)));
+  // The optical path grows steeply at a ground edge. A pinched corner
+  // takes in a sliver of the scene otherwise just outside the facet.
+  float wall=exp(-.17*abs(d));
+  float cornerFold=exp(-abs(corner)*.067)*wall;
+  float bend=wall*(.002+.006*pow(wall,3.))+.009*cornerFold;
+  vec2 refraction=(n+.49*sign(sheet-.5)*cornerFold)*bend;
+  vec2 optic=uv-refraction*vec2(1./aspect,-1.)+drift*.013*depth;
+  vec3 outside=behind(optic);
+  // Keep the edit continuous across the centre, magnify only the outer facets.
+  vec2 onAxis=projectionUV(screen);
+  float focus=(1.-smoothstep(.085,.187,abs(onAxis.y-.5)))
+             *(1.-smoothstep(.26,.377,abs(onAxis.x-.5)));
+  vec2 pin=mix(sourceUV(tex),sourceUV(screen),mainFace ? 1. : mix(.40,1.,focus));
+  vec2 ray=pin-refraction*(1.-.93*focus);
+  vec3 transmitted=filmAt(ray);
+  if(softness>.1 && focus<.99){
+    vec2 delta=pixel*softness*2.;
+    vec2 perp=delta*vec2(-1.,1.);
+    vec3 scatter=filmAt(ray+delta)+filmAt(ray-delta)+filmAt(ray+perp)+filmAt(ray-perp);
+    transmitted=mix(transmitted,scatter*.25,.61*(1.-focus));
+  }
+  if (wall>.04) {
+    vec2 split=.094*refraction*(1.-.91*focus);
+    transmitted.r=filmAt(ray+split).r;
+    transmitted.b=filmAt(ray-split).b;
+    outside.r=behind(optic+split).r;
+    outside.b=behind(optic-split).b;
+  }
+  float through=mix(mainFace ? .833 : exposure*(.68+.106*hot),.91,focus);
+  float luminosity=dot(transmitted,vec3(.24,.686,.074));
+  vec3 silver=luminosity*vec3(.978,.994,1.025);
+  transmitted=mix(silver,transmitted,mix(mainFace ? .83 : .41,.88,focus));
+  vec3 c=mix(outside,transmitted,through);
+  c+=outside*(mainFace?.035:.19)*(1.-.88*focus);
+  c+=vec3(.018,.021,.028)*(.49+depth);
+  float band=dot(p,vec2(.86,.49))+.14*depth-.045*plate-.21*drift.x-.17*drift.y;
+  band+=.25*sin(.29*time+.54*plate);
+  float highlight=.054*ridge(6.5*band)+.023*ridge(47.*(band+.16));
+  vec3 pearl=mix(vec3(.72,.83,1.),vec3(1.,.84,.78),.5+.5*cos(7.*p.x+plate+.23*time));
+  float caustic=(.32+.63*hot+.37*touch)*(1.-.56*focus);
+  c+=pearl*(highlight+.046*touch+.023*pow(length(sheet-.5),2.));
+  c+=wall*(.074+.31*hot+.24*touch)*pearl;
+  c+=pearl*caustic*ridge((d-.23)*1.91);
+  c*=1.-.56*ridge((d-1.21)*1.86);
+  c+=pearl*.112*ridge((d-2.12)*2.3);
+  c+=vec3(.88,.93,1.)*join;
+  c+=noise*.013;
+  float transmit=mix(mainFace ? .922 : mix(.725,.89,exposure),.978,focus);
+  float alpha=develop()*(1.-smoothstep(.32,1.,withdraw()));
+  float density=glass*mix(transmit,1.,wall);
+  vec3 halo=pearl*(.076*wall*caustic+.55*join);
+  result=vec4((c*density+halo*(1.-glass))*alpha,density*alpha);
+}

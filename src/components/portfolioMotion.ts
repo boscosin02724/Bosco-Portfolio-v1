@@ -96,6 +96,7 @@ export function bindCards(rail: HTMLElement, startAtWork: boolean, reduced: bool
       if(state.opacity!==opacity) a.style.opacity=state.opacity=opacity;
       // Cache a few blur levels instead of rasterizing every photo at a
       // different blur radius on every scroll frame.
+
       const distance=Math.abs(i-index);
       const radius=distance<.72 ? 0 : distance<1.5 ? 2 : distance<2.5 ? 7 : 13;
       const blur=i===1||i===2 ? mix(i===1?3:5,radius,smooth(clamp(p*1.6))) : radius;

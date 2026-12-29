@@ -1,7 +1,10 @@
 import { projectTransition } from "./components/projectTransition";
 import { AboutPage } from "./components/AboutPage";
 import { flushSync } from "react-dom";
-import { work, cover, posterFor, previews, StudioHome, StudioFooter, ProjectStrip, DinnerPage, VividlyPage, PolyPage, TiffanyPage, SocialMediaPage } from "./components/StudioHome";
+import { work, cover, posterFor, filmFor, rowFor } from "./components/catalog";
+import { FilmPage } from "./components/FilmPage";
+import { Exhibition } from "./components/Exhibition";
+import { StudioFooter, ProjectStrip, DinnerPage, VividlyPage, PolyPage, TiffanyPage, SocialMediaPage } from "./components/StudioHome";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import gsap from "gsap";
@@ -32,6 +35,7 @@ const ThreeDAnimationProjectPage = lazy(() =>
 
 function AppMotionEffects({ rootRef }: { rootRef: RefObject<HTMLDivElement | null> }) {
   useEffect(() => {
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     const context = gsap.context(() => {
       gsap.utils.toArray<HTMLElement>("[data-reveal]").forEach((element) => {
         gsap.fromTo(
@@ -88,6 +92,12 @@ function RouteReadySignal() {
 const paths = work.map(p=>"/projects/"+p.slug);
 const projectPath = () => paths.includes(location.pathname.replace(/\/$/,"")) ? location.pathname.replace(/\/$/,"") : history.state?.project || "";
 
+// Keep the originating card across thumbnails, reloads and deep links.
+function galleryFor(path: string) {
+  const slug = path.slice("/projects/".length);
+  return "/?category="+rowFor(slug)+"&piece="+slug+"#work";
+}
+
 function PortfolioApp() {
   const [layers, setLayers] = useState<string[]>([]);
   const [active, setActive] = useState(projectPath);
@@ -103,6 +113,9 @@ function PortfolioApp() {
     const restoration=history.scrollRestoration;
     history.scrollRestoration="manual";
     let current = "";
+    // A second thumbnail may be pressed before the first chunk decodes.
+    // Only transition out of a page which has actually been presented.
+    let presented = "";
     let serial = 0;
     let origin: HTMLElement | undefined;
     let flight: ReturnType<typeof projectTransition> | undefined;
@@ -114,6 +127,7 @@ function PortfolioApp() {
       if(id!==serial || flight!==running)return;
       running.dispose();
       flight=undefined;
+      presented=next;
       if(next){page.classList.remove("outgoing");page.style.top="";page.inert=false}
       if(!next){
         delete rail.dataset.frozen;
@@ -121,21 +135,35 @@ function PortfolioApp() {
         page.querySelectorAll("video").forEach(v=>v.pause());
       }
       flushSync(()=>{setActive(next);setLayers(next?[next]:[])});
+      if (!next) {
+        const focus = rail.dataset.intro === "true" ? rail.querySelector<HTMLElement>(".enter-projects") : origin;
+        if (!document.querySelector("dialog[open]")) focus?.focus({preventScroll:true});
+      }
+      else page.querySelector<HTMLElement>(".folio-nav > a")?.focus({preventScroll:true});
     };
     const select = async (event: Event) => {
       const pop = event.type === "popstate";
-      const { url, source } = pop ? { url: projectPath() || location.href, source: undefined } : (event as CustomEvent).detail;
-      const target = new URL(url, location.href);
+      const { url } = pop ? { url: projectPath() || location.href } : (event as CustomEvent).detail;
+      let target = new URL(url, location.href);
+      if (!pop && current && target.pathname==="/" && !target.search &&
+          (!target.hash || target.hash==="#work")) {
+        const saved = new URL(history.state?.portfolioUrl || "/", location.origin);
+        const piece = saved.searchParams.get("piece");
+        const returnPath = piece && paths.includes("/projects/"+piece) ? "/projects/"+piece : current;
+        target = new URL(galleryFor(returnPath), location.origin);
+      }
       const next = paths.includes(target.pathname) ? target.pathname : "";
       if (next === current) {
-        if (!next && pop) window.dispatchEvent(new Event("portfolio:filter"));
+        if(next && !pop)window.scrollTo({top:0,behavior:"instant"});
         return;
       }
       const id = ++serial;
-      const previous=current;
+      const requested=current;
+      const previous=presented;
       current=next;
       if (!pop) {
-        const portfolioUrl = previous ? history.state?.portfolioUrl : location.pathname + location.search;
+        const portfolioUrl = requested ? history.state?.portfolioUrl || galleryFor(requested)
+          : galleryFor(next);
         history.pushState({ portfolioUrl, project: next }, "", next || target);
       }
       const index=(url:string)=>paths.indexOf(url);
@@ -143,6 +171,7 @@ function PortfolioApp() {
       const old = panels[index(previous)];
       if(flight && (!next || next===flyingPath)){
         flight.reverse();
+        if (!next) flushSync(()=>rail.dispatchEvent(new CustomEvent("portfolio:focus",{detail:flyingPath})));
         await finishFlight(id,next,panels[index(flyingPath)]);
         return;
       }
@@ -150,22 +179,28 @@ function PortfolioApp() {
       flight=undefined;
       slide.forEach(a=>a.cancel());
       slide=[];
-      const path = next || previous;
-      if(source?.closest(".vertical-stage"))origin=source;
-      const card=rail.querySelector<HTMLElement>('.vertical-stage a[href="'+path+'"]');
-      if(!previous)rail.dispatchEvent(new Event("portfolio:freeze"));
-      if(card!==origin){
-        origin=card || undefined;
-        if(origin)rail.scrollTop=Number(origin.dataset.offset);
-        rail.dispatchEvent(new Event("portfolio:sync"));
+      if(next===previous){
+        for(const panel of panels)panel.hidden=panel!==old;
+        if(old){
+          old.classList.remove("outgoing");
+          old.style.top="";
+          old.inert=false;
+        }else delete rail.dataset.frozen;
+        flushSync(()=>{setActive(next);setLayers(next?[next]:[])});
+        return;
       }
+      const path = next || previous;
+      if(!previous)rail.dataset.frozen="";
+      // Align the card before the case opens or restores its gallery.
+      flushSync(()=>rail.dispatchEvent(new CustomEvent("portfolio:focus",{detail:path})));
+      origin=rail.querySelector<HTMLElement>(".exhibit-art") || undefined;
       for(const panel of panels)if(panel!==old)panel.hidden=true;
-      const duration = (pop && !previous) || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 850;
+      const duration = (pop && !previous) || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 710;
       const easing = "cubic-bezier(.55,.025,.2,1)";
       const morph = async (page:HTMLElement,closing:boolean)=>{
         flyingPath=path;
         root.classList.add("in-flight");
-        if(!closing)flushSync(()=>setActive(next));
+        if(!closing){presented=next;flushSync(()=>setActive(next))}
         flight=projectTransition(root,page,origin,closing,duration);
         await finishFlight(id,next,page);
       };
@@ -179,7 +214,7 @@ function PortfolioApp() {
         setLayers([...new Set([previous, next].filter(Boolean))]);
       });
       window.scrollTo({top:0,behavior:"instant"});
-      if (!next && target.search) window.dispatchEvent(new Event("portfolio:filter"));
+
       if (next) {
         const page = panels[paths.indexOf(next)];
         page.hidden=false;
@@ -195,56 +230,36 @@ function PortfolioApp() {
           await new Promise(requestAnimationFrame);
         if(id!==serial)return;
         const project=work[index(next)];
-        let hero=page.querySelector<HTMLImageElement>(".case-hero img");
-        if(project && !hero && !page.querySelector(".shared-cover") && project.slug!=="3d-animation"){
-          const frame=document.createElement("div");
-          frame.className="case-hero shared-cover";
-          if(previews[project.slug]){
-            const video=origin?.querySelector("video");
-            const film=document.createElement("video");
-            film.muted=film.loop=film.autoplay=film.playsInline=true;
-            film.src=project.slug==="poly-mgm-museum-luminous-brilliance" ? new URL("./media/poly-stage.mp4",import.meta.url).href : previews[project.slug];
-            frame.append(film);
-            if(video && video.src===film.src) film.currentTime=video.currentTime;
-            void film.play().catch(()=>{});
-          }else{hero=new Image();frame.append(hero)}
-          if(page.querySelector(".vividly-page .case-hero-copy")){
-            const overlay=document.createElement("div");
-            overlay.className="case-hero-overlay";
-            const copy=page.querySelector(".vividly-page .case-hero-copy");
-            if(copy) overlay.append(copy);
-            frame.append(overlay);
-          }
-          page.querySelector(".detail-content")!.prepend(frame);
-        }
+        const hero=page.querySelector<HTMLImageElement>(".case-hero img");
         if(hero && project){
           const asset=cover(project);
           if(hero.getAttribute("src")!==asset)hero.src=asset;
           const fallback=posterFor(project);
           hero.onerror=()=>{hero!.onerror=null;hero!.src=fallback};
-          await hero.decode().catch(()=>{});
+          await Promise.race([hero.decode().catch(()=>{}),new Promise(r=>setTimeout(r,900))]);
           if(hero.complete && !hero.naturalWidth && hero.getAttribute("src")!==fallback){
             hero.src=fallback;
             await hero.decode().catch(()=>{});
           }
         }
+        if(id!==serial)return;
         const movie=page.querySelector<HTMLVideoElement>(".case-hero > video");
         if(movie){
           if(project)movie.poster=posterFor(project);
           const thumb=origin?.querySelector("video");
           if(thumb && thumb.src===movie.src) movie.currentTime=thumb.currentTime;
-          void movie.play().catch(()=>{});
+          if(!matchMedia("(prefers-reduced-motion: reduce)").matches)void movie.play().catch(()=>{});
         }
-        if(movie && movie.readyState<2) await Promise.race([
-          new Promise(r=>movie.addEventListener("loadeddata",r,{once:true})),
-          new Promise(r=>setTimeout(r,1500))
-        ]);
-        if(id!==serial)return;
         page.style.pointerEvents="";
         page.style.opacity="";
         if(previous && old){
+          presented=next;
           const direction=index(next)>index(previous)?1:-1;
-          const move=(x:number)=>({transform:"translate3d("+x+"%,0,0)"});
+          const move=(x:number)=>({
+            transformOrigin:"50% "+(innerHeight*.44)+"px",
+            transform:"perspective(1350px) translate3d("+x*.55+"%,0,"+(-Math.abs(x)*6)+"px) rotateY("+(-x*.31)+"deg)",
+            opacity:1-Math.abs(x)/100
+          });
           slide=[
             old.animate([move(0),move(-100*direction)],{duration,easing,fill:"both"}),
             page.animate([move(100*direction),move(0)],{duration,easing,fill:"both"})
@@ -256,15 +271,11 @@ function PortfolioApp() {
           slide.forEach(a=>a.cancel());
           slide=[];
           setLayers([next]);
+          if(!root.querySelector(".project-strip")?.contains(document.activeElement))page.querySelector<HTMLElement>(".folio-nav > a")?.focus({preventScroll:true});
         }else await morph(page,false);
       } else if(old) {
         old.style.top="0px";
-        // Back during a pending asset load should dismiss it immediately.
-        if(old.style.opacity==="0"){
-          delete rail.dataset.frozen;
-          old.hidden=true;
-          flushSync(()=>{setActive("");setLayers([])});
-        }else await morph(old,true);
+        await morph(old,true);
       }
       if(id===serial)window.dispatchEvent(new Event("resize"));
     };
@@ -273,7 +284,8 @@ function PortfolioApp() {
       const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
       if (!link || link.origin!==location.origin || link.pathname!=="/" || !current) return;
       e.preventDefault();
-      void select(new CustomEvent("portfolio:select",{detail:{url:link.search ? link.href : history.state?.portfolioUrl || "/"}}));
+      const url = link.href;
+      void select(new CustomEvent("portfolio:select",{detail:{url}}));
     };
     window.addEventListener("portfolio:select",select);
     if(projectPath()) queueMicrotask(()=>{if(!serial) void select(new Event("popstate"))});
@@ -291,7 +303,7 @@ function PortfolioApp() {
     };
   }, []);
   return <div ref={stage} className="portfolio-stage" data-expanded={Boolean(active)}>
-    <div inert={Boolean(active)} className="gallery-layer"><StudioHome expanded={Boolean(active)} /></div>
+    <div inert={Boolean(active)} className="gallery-layer"><Exhibition expanded={Boolean(active)} /></div>
     {paths.map(path => <div className="detail-layer" hidden={!layers.includes(path)} key={path}>{layers.includes(path) && <div className="detail-content" style={{display:"contents"}}><PageContent pathname={path}/></div>}</div>)}
     {active && <ProjectStrip pathname={active}/>}
   </div>;
@@ -306,6 +318,8 @@ function PageContent({ pathname }: { pathname: string }) {
   const isFrenchMayMonalisaProject = pathname === "/projects/french-may-monalisa-merch";
   const isThreeDAnimationProject = pathname === "/projects/3d-animation";
 
+  const film = filmFor(pathname.slice("/projects/".length));
+  if (film) return <><FilmPage film={film}/><StudioFooter/></>;
   if (pathname === "/projects/buccellati-hj-vip-dinner") return <DinnerPage/>;
   if (pathname === "/projects/vividly-hong-kong") return <VividlyPage/>;
   if (pathname === "/projects/social-media-post-design") return <SocialMediaPage/>;
