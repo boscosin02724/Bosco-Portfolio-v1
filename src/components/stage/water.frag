@@ -2,50 +2,63 @@ uniform sampler2D reflection;
 uniform sampler2D grain;
 uniform float opening;
 uniform float gallery;
+uniform vec4 splash[7];
 in vec2 uv;
 out vec4 result;
 
-float noiseAt(vec2 p){
-  return texture(grain,p/256.).r-.5;
-}
-float ring(vec2 q,float seed){
-  float age=fract(time*.29+seed);
-  float offset=(length(q)-age*.115)*315.;
-  return (exp(-offset*offset)-.6*exp(-squared(offset+1.6)))*
-    smoothstep(0.,.12,age)*(1.-smoothstep(.17,.8,age));
+float noiseAt(vec2 p){return texture(grain,p/256.).r-.5;}
+// A travelling capillary wave packet. Project its normal onto the lake
+// plane so it bends the reflected scene instead of painting rings over it.
+vec2 ripple(vec2 screen,vec4 origin){
+  float age=time-origin.z;
+  if(age<0. || age>1.45)return vec2(0.);
+  vec2 impact=lakeUV(origin.xy,0.);
+  if(impact.y<bankLine(impact.x) && inlet(impact)<.25)return vec2(0.);
+  vec2 d=(screen-origin.xy)*vec2(aspect,mix(4.8,2.15,smoothstep(.58,1.,origin.y)));
+  float r=length(d);
+  float front=r-.176*age;
+  float envelope=exp(-squared(front/(.024+.032*age)))*smoothstep(.0,.105,age);
+  float wave=sin(front*196.-3.*age+.33*sin(35.*d.x+time))+.32*sin(front*317.+age);
+  return d/max(.004,r)*wave*envelope*origin.w*exp(-2.5*age);
 }
 void main(){
-  // Intersect the view ray with the same sloping riverbed as the grass.
-  float cam=approach(gallery);
-  float slope=.556-uv.y-.089-eye.y;
-  if(slope<.025) discard;
-  float z=(.414+.089*cam-.041*cos(2.1*cam)-eye.y)/slope;
-  float depth=z+cam;
-  float x=((uv.x-.5)*aspect+eye.x)*z-eye.x+.15*sin(.85*cam);
-  float edge=shore(x,depth);
-  if(edge>.036 || depth>8.) discard;
-  float nearBank=1.-smoothstep(.82,2.2,depth);
-  float cover=(1.-smoothstep(-.025,.036,edge))*(1.-smoothstep(5.,8.,depth));
-  cover*=smoothstep(.015,.77,opening)*(1.-smoothstep(.129,.34,gallery));
-  vec2 p=vec2(x,depth);
-  float swell=noiseAt(p*vec2(7.,36.)+vec2(.25,-.52)*time);
-  float chop=noiseAt(p*vec2(35.,164.)+vec2(.44,.88)*time+swell);
-  float silk=noiseAt(p*vec2(63.,340.)-time*.68);
-  float wave=.64*swell+.31*chop+.15*silk;
-  float drops=ring(p-vec2(-.21,1.19),.18)+ring(p-vec2(.27,1.04),.47)
-             +ring(p-vec2(.067,1.36),.69)+ring(p-vec2(-.046,.92),.94);
-  vec2 ray=vec2(uv.x,.5+1.61*(.146-uv.y));
-  ray+=vec2(.035*wave/aspect,.115*wave+.023*drops);
-  // Streak the reflected panes vertically, keeping fine lateral ripples.
-  vec3 light=vec3(0.);
-  for(int i=-5;i<=5;i++){
-    float u=float(i)/6.;
-    vec2 tap=ray+vec2(.009*sin(float(i)*2.4)/aspect,u*(.124+.115*nearBank));
-    light+=texture(reflection,tap).rgb*(1.-abs(u))/6.;
+  vec2 screen=vec2(uv.x,1.-uv.y);
+  if(screen.y<.518)discard;
+  // Reproject the shoreline with the same camera height as the grass.
+  // The bank is roughly one world unit away at the start of the dive.
+  float travel=advanceLake(gallery);
+  float shift=(descent(gallery)-.337*travel)/max(.30,1.-travel);
+  screen.y+=shift;
+  vec2 q=lakeUV(screen,0.);
+  float coast=bankLine(q.x);
+  float edge=q.y-coast;
+  float bay=inlet(q);
+  float cover=max(bay,smoothstep(-.006,.007,edge));
+  if(cover<.003)discard;
+  vec2 p=vec2((uv.x-.5)*aspect,uv.y);
+  float swell=noiseAt(p*vec2(8.,64.)+vec2(.27,-.55)*time);
+  float chop=noiseAt(p*vec2(28.,257.)+vec2(.6,1.2)*time+swell);
+  float silk=noiseAt(p*vec2(77.,562.)-time*.74);
+  vec2 drops=vec2(0.);
+  for(int i=0;i<7;i++)drops+=ripple(vec2(uv.x,1.-uv.y),splash[i]);
+  float wave=.56*swell+.27*chop+.17*silk;
+  float reach=smoothstep(.0,.24,edge);
+  // Continue the photographed reflections with the sky as the lake deepens.
+  vec2 bend=vec2(.018*wave,.038*wave)+vec2(.009,.023)*drops;
+  vec3 lake=texture(landscapeMap,vec2(q.x,min(.994,q.y))+bend*.38).rgb;
+  vec3 sky=texture(landscapeMap,vec2(q.x,.42-.26*reach)+bend).rgb;
+  vec3 color=mix(lake,sky,.75*smoothstep(.915,1.,q.y))*vec3(.34,.46,.58);
+  vec2 ray=vec2(uv.x,.30+2.07*(screen.y-.748))+bend*vec2(1.78/aspect,2.62);
+  if(bay>0.)ray=vec2(uv.x-.13,.43+3.6*(q.y-.65))+bend;
+  vec4 light=vec4(0.);
+  for(int i=-4;i<=4;i++){
+    float u=float(i)*.2;
+    vec2 tap=ray+vec2(.006*sin(float(i)*2.4)/aspect,u*(.053+.085*reach));
+    light+=texture(reflection,tap)*(1.-abs(u))*.2;
   }
-  vec3 color=vec3(.023,.046,.086)+vec3(.064,.101,.176)*(.57+wave);
-  color+=light*vec3(.52,.58,.70)*(.94+.45*wave)*(1.-smoothstep(.07,.22,gallery));
-  color+=vec3(.048,.065,.096)*drops;
-  color*=.59+.41*smoothstep(.0,.11,-edge);
+  color*=1.-.52*light.a;
+  color+=light.rgb*vec3(.53,.68,.76)*(.91+.48*wave)*(1.-smoothstep(.07,.17,gallery));
+  color+=vec3(.085,.15,.17)*(.34*drops.y+.11*drops.x+.42*wave);
+  cover*=smoothstep(.015,.77,opening)*(1.-smoothstep(.033,.061,gallery));
   result=vec4(color*cover,cover);
 }

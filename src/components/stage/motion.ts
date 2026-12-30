@@ -45,7 +45,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     pace=requestedPace=1;
     const crossing=destination>=statement && depart>=statement;
     const duration=shortcut ? 6.1 : crossing ? (destination<depart ? 11.4 : 14.4)
-      : destination<depart ? 16.8 : 22.8;
+      : destination<depart ? 18.6 : 26.4;
     travelTime=Math.max(.24,duration*Math.abs(destination-depart));
     target=destination;
   };
@@ -208,8 +208,8 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     const p=frame.gallery;
     // Selection changes as soon as the gesture commits. The last video
     // frames are still visible until the glass stops carrying the film.
-    if(projecting!==(p<.14)) {
-      projecting=p<.14;
+    if(projecting!==(p<.19)) {
+      projecting=p<.19;
       onFilm(projecting);
     }
     frame.selected=frame.list[wrap(goal,frame.list.length)].slug;

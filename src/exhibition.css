@@ -104,6 +104,7 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
 .opening-readout[aria-hidden=true] {opacity:0;visibility:hidden;translate:0 -14px}
 .exhibition[data-loading=true] .folio-nav:not(:focus-within) {opacity:0;pointer-events:none}
 /* Retain the stepped outline when WebGL 2 is unavailable. */
+.exhibition:not([data-webgl])[data-loading=false] .cover-reel {background:linear-gradient(#01082644,#01082699),url("./media/alien-lake.png") center/cover}
 .reel-projection {
   clip-path:url(#reel-wide);pointer-events:none;
   background:linear-gradient(111deg,#090a0e 12%,#262933 36%,#090a12 51%,#181a22);

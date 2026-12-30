@@ -3,6 +3,7 @@ uniform vec2 drift;
 uniform float depth;
 uniform float opening;
 uniform float gallery;
+uniform float crossing;
 uniform float loadFraction;
 uniform float backing;
 uniform float plate;
@@ -31,6 +32,8 @@ vec3 paneAt(vec2 local,float face) {
   float tilt=.34*(1.-a)-.29*arc-drift.y*.018;
   vec2 pos=d*vec2(cos(yaw),cos(tilt))*vec2(.36+.64*a,.015+.985*a);
   vec2 pivot=mix(vec2(.5,.552),middle,a)-.5;
+  // Lift the plates clear of the shore as the camera skims the grass.
+  pivot.y-=.042+.047*smoothstep(.0,.077,crossing);
   pivot+=drift*vec2(.013,.012)*(.2+depth)*a;
   pivot+=vec2(.003,.004)*depth*a*vec2(sin(.29*time+1.3*plate),cos(.24*time+2.1*plate));
   float z=1.105+.025*depth+dot(pivot+pos,drift*vec2(.008,.006))

@@ -23,7 +23,7 @@ void main() {
   float radius=length((uv-.5)*vec2(1.15,1.29));
   float open=smoothstep(.015,.91,opening);
   float drift=time*.047;
-  float garden=smoothstep(.124,.368,gallery);
+  float garden=smoothstep(.069,.226,gallery);
   float grainValue=texture(grain,gl_FragCoord.xy/256.).r-.5;
   // A broader projection behind the plates, centred on the same lens.
   vec2 source=sourceUV(.5+(vec2(uv.x,1.-uv.y)-.5)*.73);
@@ -38,23 +38,30 @@ void main() {
   start+=vec3(.056,.089,.16)*caustic*(.23+.77*loadFraction);
   vec3 space=vec3(0.);
   if(garden<1.){
-    vec2 q=p+skyline(gallery);
-    float height=q.y+.14;
-    float horizon=exp(-abs(height)*5.);
-    float cloud=fog(q*vec2(3.6,12.)+vec2(.19*drift,0.));
-    float vapor=fog(q*vec2(6.,21.)+.73*cloud);
-    vec3 skyColor=vec3(.017,.033,.086)+vec3(.17,.30,.43)*horizon;
-    skyColor+=vec3(.17,.21,.30)*smoothstep(.36,.8,vapor)*(.23+horizon);
-    skyColor+=vec3(.33,.29,.21)*haze((q-vec2(-.42,.015))*vec2(2.6,7.));
-    for(int i=0;i<3;i++){
-      float layer=float(i);
-      float gap=ridgeLine(q.x,layer)-q.y;
-      vec3 stone=mix(vec3(.094,.154,.211),vec3(.013,.048,.066),layer*.5);
-      stone+=vec3(.049,.088,.103)*vapor+.07*smoothstep(.01,.13,gap);
-      skyColor=mix(skyColor,stone,smoothstep(-.001,.003,gap));
+    vec2 screen=vec2(uv.x,1.-uv.y);
+    vec2 q=lakeUV(screen,gallery);
+    // The moon sits above the glass, clear of the moving film on narrow screens.
+    vec2 moon=vec2(.6144,.4581);
+    vec2 original=(q-moon)*vec2(1.77778,1.);
+    float terrain=smoothstep(.511,.565,q.y);
+    vec3 land=textureLod(landscapeMap,q,3.8*terrain).rgb;
+    if(length(original)<.032)
+      land=mix(textureLod(landscapeMap,q+vec2(.036,0.),0.).rgb,land,smoothstep(.017,.032,length(original)));
+    vec2 disc=(screen-vec2(.605,.166))*vec2(aspect,1.)+eye*.045;
+    if(length(disc)<.022){
+      vec3 lunar=textureLod(landscapeMap,moon+disc*vec2(.48,.854),0.).rgb;
+      land=mix(land,lunar,1.-smoothstep(.0168,.0182,length(disc)));
     }
-    space=mix(vec3(.009,.023,.027),skyColor,smoothstep(-.31,-.137,q.y));
-    space+=.058*mix(vec3(brilliance),ambient,.77)*haze(p*vec2(1.2,3.));
+    land+=vec3(.34,.49,.58)*haze(disc*17.)*.39;
+    float ground=terrain;
+    float air=fog(q*vec2(5.,17.)+vec2(drift*.39,0.));
+    vec3 dusk=land*vec3(.73,.83,.96)+vec3(.005,.012,.031);
+    // Let the particle layer supply the fine grain as the camera takes off.
+    float dissolve=smoothstep(.002,.043,gallery);
+    space=dusk*mix(1.,.22-.19*dissolve,ground);
+    space+=vec3(.045,.079,.098)*air*haze(vec2(0.,(q.y-.47)*8.));
+    space+=.092*mix(vec3(brilliance),ambient,.81)*haze(p*vec2(1.65,3.7));
+    space*=1.-smoothstep(.066,.218,gallery);
   }
   vec3 c=mix(start,space,open);
   if (garden>0.) {

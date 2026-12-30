@@ -55,7 +55,7 @@ void main() {
     float read=smoothstep(.492,.569,gallery)*(1.-smoothstep(.59,.727,gallery));
     float shade=ridge((screen.y-.78)*7.)*(1.-smoothstep(.32,.52,abs(screen.x-.5)));
     c*=1.-.68*read*shade;
-    c*=1.-.72*smoothstep(.32,.503,abs(screen.y-.5));
+    c*=1.-mix(.47,.72,smoothstep(.06,.26,gallery))*smoothstep(.34,.51,abs(screen.y-.5));
     result=vec4(c,cover);
     return;
   }
@@ -79,6 +79,13 @@ void main() {
   vec2 refraction=(n+.49*sign(sheet-.5)*cornerFold)*bend;
   vec2 optic=uv-refraction*vec2(1./aspect,-1.)+drift*.013*depth;
   vec3 outside=behind(optic);
+  // Diffuse a fifth of the transmitted light. Sample the environment
+  // separately so the main film remains legible behind the ground glass.
+  vec2 spread=vec2(1./aspect,1.)*.014;
+  vec2 offset=spread*vec2(1.,-1.);
+  vec3 frost=(texture(room,optic+spread).rgb+texture(room,optic-spread).rgb+
+              texture(room,optic+offset).rgb+texture(room,optic-offset).rgb)*.25;
+  outside=mix(outside,frost,.20);
   // Keep the edit continuous across the centre, magnify only the outer facets.
   vec2 onAxis=projectionUV(screen);
   float focus=(1.-smoothstep(.085,.187,abs(onAxis.y-.5)))
@@ -99,17 +106,24 @@ void main() {
     outside.r=behind(optic+split).r;
     outside.b=behind(optic-split).b;
   }
-  float through=mix(mainFace ? .833 : exposure*(.68+.106*hot),.91,focus);
+  float through=mix(mainFace ? .833 : exposure*(.46+.095*hot),.91,focus);
   float luminosity=dot(transmitted,vec3(.24,.686,.074));
   vec3 silver=luminosity*vec3(.978,.994,1.025);
   transmitted=mix(silver,transmitted,mix(mainFace ? .83 : .41,.88,focus));
   vec3 c=mix(outside,transmitted,through);
-  c+=outside*(mainFace?.035:.19)*(1.-.88*focus);
+  float matte=.20*(1.-.84*focus);
+  c=mix(c,vec3(.42,.51,.62)+frost*.18,matte);
+  c+=outside*(mainFace?.035:.084)*(1.-.88*focus);
   c+=vec3(.018,.021,.028)*(.49+depth);
   float band=dot(p,vec2(.86,.49))+.14*depth-.045*plate-.21*drift.x-.17*drift.y;
   band+=.25*sin(.29*time+.54*plate);
   float highlight=.054*ridge(6.5*band)+.023*ridge(47.*(band+.16));
   vec3 pearl=mix(vec3(.72,.83,1.),vec3(1.,.84,.78),.5+.5*cos(7.*p.x+plate+.23*time));
+  // Pick up the sky and the grass in the polished edges of the projection.
+  float foot=smoothstep(.61,.79,screen.y)*(1.-smoothstep(.01,.091,gallery));
+  float blades=smoothstep(.024,.138,outside.g-outside.r);
+  pearl=mix(pearl,normalize(outside+.041)*1.33,.47);
+  c=mix(c,outside,foot*(.19+.66*blades));
   float caustic=(.32+.63*hot+.37*touch)*(1.-.56*focus);
   c+=pearl*(highlight+.046*touch+.023*pow(length(sheet-.5),2.));
   c+=wall*(.074+.31*hot+.24*touch)*pearl;
@@ -117,10 +131,10 @@ void main() {
   c*=1.-.56*ridge((d-1.21)*1.86);
   c+=pearl*.112*ridge((d-2.12)*2.3);
   c+=vec3(.88,.93,1.)*join;
-  c+=noise*.013;
+  c+=noise*(.016+.15*matte);
   float transmit=mix(mainFace ? .922 : mix(.725,.89,exposure),.978,focus);
   float alpha=develop()*(1.-smoothstep(.39,.93,assembly()));
-  float density=glass*mix(transmit,1.,wall);
+  float density=glass*mix(transmit,1.,wall)*(1.-foot*blades*.86);
   vec3 halo=pearl*(.076*wall*caustic+.55*join);
   result=vec4((c*density+halo*(1.-glass))*alpha,density*alpha);
 }

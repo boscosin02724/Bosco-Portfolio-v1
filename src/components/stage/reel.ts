@@ -16,12 +16,18 @@ import echo from "./echo.vert?raw";
 import filmMap from "./film.glsl?raw";
 import water from "./water.frag?raw";
 import highland from "./highland.glsl?raw";
+import silverVertex from "./silver.vert?raw";
+import silverFragment from "./silver.frag?raw";
 import prairie from "./prairie.vert?raw";
+import meteor from "./meteor.vert?raw";
+import starlight from "./meteor.frag?raw";
 import meadow from "./meadow.vert?raw";
 import botany from "./pollen.glsl?raw";
 import pollen from "./pollen.frag?raw";
 
 import { landscape, portrait, type Sheet } from "./panes";
+
+const lakeURL=new URL("../../media/alien-lake.png",import.meta.url).href;
 
 type Route = { from: number; to: number; blend: number };
 
@@ -31,11 +37,21 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
   const { gl } = gpu;
   const atmosphere = gpu.program(quad,air,filmMap+"\n"+highland);
   const stream = gpu.program(quad,water,highland);
+  const silver=gpu.program(silverVertex,silverFragment,highland);
+  // Far to near, so nearer grass blades naturally overlap each base.
+  const stones=[
+    [.77,1.51,.029,2.8], [.945,1.21,.033,1.6], [.865,1.32,.059,.48],
+    [.305,1.27,.054,2.3], [.063,1.17,.061,1.13],
+  ] as const;
   const valley = gpu.program(botany+"\n"+prairie,pollen,highland);
   const returns = gpu.program(botany+"\n"+echo,pollen,filmMap);
   const dust = gpu.program(botany+"\n"+volume,pollen,filmMap);
   const grasses = gpu.program(botany+"\n"+meadow,pollen);
+  const shootingStar=gpu.program(meteor,starlight,"uniform float ratio;");
+  const trail=Array.from({length:24},()=>[0,0,-10,0]);
   const mirror = gpu.target();
+  const ripples=Array.from({length:7},()=>[0,0,-10,0]);
+  let currentRipple=0;
   const optics=pose+"\n"+lens;
   const mark=createSculpture(gpu,scene,room,grain,optics,pose);
   const glass = gpu.program(vertex,fragment,filmMap+"\n"+optics);
@@ -62,19 +78,23 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
   }
   const backdrop: Sheet = [0,0,1,1,1,1,0,0];
 
-  function project(frame: Frame, route: Route, bindPaths: () => number, ratio: number,
+  function project(frame: Frame, route: Route, bindPaths: () => number, ratio: number, axis: number,
                    configure: (p:Shader) => void, undergrowth: () => void) {
     const { time, gallery, opening, progress, reel } = frame;
     const aspect = gl.drawingBufferWidth/gl.drawingBufferHeight;
     const plates = aspect < .91 ? portrait : landscape;
-    if(gallery<1) mark.position(frame,aspect);
+    // Keep the first part of the trip exclusively for the dive. Remap
+    // every glass pass together so the crystal and film faces stay aligned.
+    const assembly=gallery>=.58 ? gallery : Math.max(0,(gallery-.062)*.58/.518);
+    if(gallery<1) mark.position({...frame,gallery:assembly},aspect);
     const driftX = frame.x + .112*Math.sin(time*.44);
     const driftY = frame.y + .093*Math.sin(time*.57);
     let imageRatio=16/9, image=grain;
     const setup = (p: Shader) => {
       configure(p);
       p.set("opening",opening);
-      p.set("gallery",gallery);
+      p.set("gallery",p===glass || p===grains ? assembly : gallery);
+      p.set("crossing",gallery);
       p.set("loadFraction",progress);
       p.set("mediaAspect",imageRatio);
       p.pair("drift",driftX,driftY);
@@ -139,9 +159,11 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
           gl.drawArrays(gl.TRIANGLES,0,6);
         };
         if(background) expose(backdrop,-1);
-        if(opening>.025 && gallery<.135) plates.forEach(expose);
+        if(opening>.025 && assembly<.135) plates.forEach(expose);
       };
+      const lake=gallery<.37 ? textures.image(lakeURL,true).texture : grain;
       setup(atmosphere);
+      atmosphere.sample("landscapeMap",2,lake);
       atmosphere.sample("film",0,image);
       atmosphere.sample("grain",1,grain);
       gl.drawArrays(gl.TRIANGLES,0,3);
@@ -149,24 +171,73 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
       gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
       const small=aspect<.91;
       const density=Math.max(.71,Math.sqrt(gl.drawingBufferWidth*gl.drawingBufferHeight/1120000)/ratio);
-      if (opening>.015 && gallery<.34) {
-        // Capture the same moving panes against the sky before drawing
-        // the river. Half resolution softens the reflection naturally.
-        const w=Math.ceil(gl.drawingBufferWidth/2), h=Math.ceil(gl.drawingBufferHeight/2);
-        mirror.resize(w,h);
-        mirror.bind();
-        gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);
-        if(gallery<.135) drawGlass(w,h,false);
-        room.bind();
-        setup(stream);
-        stream.sample("reflection",0,mirror.color);
-        stream.sample("grain",1,grain);
-        gl.drawArrays(gl.TRIANGLES,0,3);
+      const drawValley=(front:boolean)=>{
         setup(valley);
+        // Keep roots in the lake's fixed projection. Only the scroll
+        // camera advances through the field, independently of the cursor.
+        valley.pair("eye",0,0);
+        valley.sample("landscapeMap",2,lake);
         valley.set("density",density);
-        const points=small?262144:524288;
+        valley.set("foreground",Number(front));
+        const points=front ? (small?6144:12288) : (small?393216:786432);
         valley.set("budget",points);
-        gl.drawArrays(gl.POINTS,0,points);
+        let first=0;
+        if(!front && gallery<.095){
+          for(const [x,z,r,rotation] of stones){
+            // Invert the depth distribution in prairie.vert, keeping
+            // all eight samples of each blade in the same draw.
+            const row=(1/(z-r*.68)-.158)/.99;
+            const end=Math.floor((.03125+.96875*row)*points/8)*8;
+            gl.drawArrays(gl.POINTS,first,end-first);
+            first=end;
+            setup(silver);
+            silver.pair("eye",0,0);
+            silver.sample("landscapeMap",2,lake);
+            silver.rect("stone",x,z,r,rotation);
+            gl.drawArrays(gl.TRIANGLES,0,60);
+            valley.use();
+          }
+        }
+        gl.drawArrays(gl.POINTS,first,points-first);
+      };
+      if (opening>.015 && gallery<.224) {
+        const cursorX=frame.x+.5,cursorY=axis+frame.y;
+        const last=trail[trail.length-1];
+        const travel=Math.hypot((cursorX-last[0])*aspect,cursorY-last[1]);
+        const speed=Math.min(1,travel/Math.max(.01,time-last[2]));
+        if(time>last[2] && (frame.presence>.01 || time-last[2]>.09)){
+          const point=trail.shift()!;
+          point[0]=cursorX;point[1]=cursorY;point[2]=time;point[3]=frame.presence;
+          trail.push(point);
+        }
+        if(gallery<.061){
+          // Capture the same moving panes against the sky before drawing
+          // the river. Half resolution softens the reflection naturally.
+          const w=Math.ceil(gl.drawingBufferWidth/2), h=Math.ceil(gl.drawingBufferHeight/2);
+          mirror.resize(w,h);
+          mirror.bind();
+          gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);
+          if(assembly<.135) drawGlass(w,h,false);
+          room.bind();
+          setup(stream);
+          const prev=ripples[currentRipple];
+          if(frame.presence>.25 && cursorY>.53 && time-prev[2]>.076 && speed>.032 &&
+            Math.hypot((cursorX-prev[0])*aspect,cursorY-prev[1])>.013){
+            currentRipple=(currentRipple+1)%ripples.length;
+            ripples[currentRipple]=[cursorX,cursorY,time,.23+.77*speed];
+          }
+          ripples.forEach(([x,y,start,force],i)=>stream.rect("splash["+i+"]",x,y,start,force));
+          stream.sample("landscapeMap",2,lake);
+          stream.sample("reflection",0,mirror.color);
+          stream.sample("grain",1,grain);
+          gl.drawArrays(gl.TRIANGLES,0,3);
+        }
+        drawValley(false);
+        if(gallery<.1 && trail.some(point=>point[1]<.52 && point[3]>.02)){
+          setup(shootingStar);
+          trail.forEach(([x,y,start,force],i)=>shootingStar.rect("path["+i+"]",x,y,start,force*Math.max(0,1-gallery*10)));
+          gl.drawArrays(gl.POINTS,0,144*(trail.length-1));
+        }
       }
       if (opening>.045 && gallery<.52) {
         setup(returns);
@@ -188,13 +259,15 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
         dust.set("density",density);
         gl.drawArrays(gl.POINTS,0,small?65536:131072);
       }
-      mark.illuminate(setup);
+      const setupMark=(p:Shader)=>{setup(p);p.set("gallery",assembly);};
+      mark.illuminate(setupMark);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       drawGlass(gl.drawingBufferWidth,gl.drawingBufferHeight,true);
-      mark.draw(gallery,setup,(p,i)=>sheet(p,plates[i],i));
+      mark.draw(assembly,setupMark,(p,i)=>sheet(p,plates[i],i));
+      if(gallery<.224 && opening>.015)drawValley(true);
     }
-    if(gallery>=.355 && gallery<=.6) { gl.disable(gl.BLEND); return; }
+    if(assembly>=.355 && gallery<=.6) { gl.disable(gl.BLEND); return; }
     gl.blendFunc(gl.ONE,gl.ONE);
     const count=bindPaths();
     setup(grains);
@@ -216,8 +289,9 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
     gl.disable(gl.BLEND);
   }
   return {
+    lakeReady:()=>textures.image(lakeURL,true).ready,
     project,
-    check() { mark.check(); for(const p of [glass,grains,returns,dust,grasses,valley,stream,atmosphere]) p.check(); },
+    check() { mark.check(); for(const p of [glass,grains,returns,dust,grasses,valley,silver,stream,atmosphere,shootingStar]) p.check(); },
     dispose() { mark.dispose(); watch(); filmSamples.forEach(t=>gl.deleteTexture(t)); }
   };
 }

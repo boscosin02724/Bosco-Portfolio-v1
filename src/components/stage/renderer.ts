@@ -147,7 +147,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
         canopy.set("pixelScale",Math.sqrt(sampleStep * canvas.width * canvas.height / 966000));
         scans.render(2);
       };
-      projection.project(frame,route,()=>scans.bindPaths(from,to),ratio,configure,undergrowth);
+      projection.project(frame,route,()=>scans.bindPaths(from,to),ratio,axis,configure,undergrowth);
       gl.bindVertexArray(null);
     };
     if (frame.gallery < .606) {
@@ -164,7 +164,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
       const film=frame.reel;
       const preview=film && film.readyState>=2 ? 1 : film?.error ?
         Number(textures.image("/thumbs/reel-cover.jpg").ready) : film?.readyState ? .4 : 0;
-      const progress = .15+.20*Number(print.ready)+.30*Number(scans.ready(frame.category))+.35*preview;
+      const progress = .15*Number(frame.gallery>.37 || projection.lakeReady())+.20*Number(print.ready)+.30*Number(scans.ready(frame.category))+.35*preview;
       drawPassage();
       textures.prune();
       return {ready:true, progress, lettered:""};
