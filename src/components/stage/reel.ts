@@ -14,6 +14,7 @@ import air from "./conservatory.frag?raw";
 import volume from "./volume.vert?raw";
 import echo from "./echo.vert?raw";
 import filmMap from "./film.glsl?raw";
+import terrain from "./terrain.vert?raw";
 import water from "./water.frag?raw";
 import highland from "./highland.glsl?raw";
 import silverVertex from "./silver.vert?raw";
@@ -36,13 +37,17 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
                            scene: ReturnType<Surface["target"]>) {
   const { gl } = gpu;
   const atmosphere = gpu.program(quad,air,filmMap+"\n"+highland);
-  const stream = gpu.program(quad,water,highland);
+  const stream = gpu.program(terrain,water,highland);
   const silver=gpu.program(silverVertex,silverFragment,highland);
-  // Far to near, so nearer grass blades naturally overlap each base.
+  // Model centres and diameters on the reference, in source pixels.
   const stones=[
-    [.77,1.51,.029,2.8], [.945,1.21,.033,1.6], [.865,1.32,.059,.48],
-    [.305,1.27,.054,2.3], [.063,1.17,.061,1.13],
+    [1300,924,46,1,0], [774,934,45,1,0],
+    [2440,997,58,2,0], [2193,993,60,1,0],
+    [2117,1127,67,2.8,1], [2362,1092,126,.48,2], [2530,1127,78,1.6,1],
+    [880,1151,154,.16,1], [371,1161,130,0,0],
   ] as const;
+  // Each triangle has three bevelled struts with six strips of two triangles.
+  const vertices=[40*24*6,20*3*6*6,80*3*6*6];
   const valley = gpu.program(botany+"\n"+prairie,pollen,highland);
   const returns = gpu.program(botany+"\n"+echo,pollen,filmMap);
   const dust = gpu.program(botany+"\n"+volume,pollen,filmMap);
@@ -83,9 +88,10 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
     const { time, gallery, opening, progress, reel } = frame;
     const aspect = gl.drawingBufferWidth/gl.drawingBufferHeight;
     const plates = aspect < .91 ? portrait : landscape;
-    // Keep the first part of the trip exclusively for the dive. Remap
-    // every glass pass together so the crystal and film faces stay aligned.
-    const assembly=gallery>=.58 ? gallery : Math.max(0,(gallery-.062)*.58/.518);
+    // Start all glass passes on the first scroll. Give the panes a lead
+    // during the camera's slow start, returning to the regular clock at lock.
+    const lead=Math.max(0,1-gallery/.135);
+    const assembly=gallery+.028*(1-Math.exp(-gallery/.008))*lead*lead;
     if(gallery<1) mark.position({...frame,gallery:assembly},aspect);
     const driftX = frame.x + .112*Math.sin(time*.44);
     const driftY = frame.y + .093*Math.sin(time*.57);
@@ -181,24 +187,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
         valley.set("foreground",Number(front));
         const points=front ? (small?6144:12288) : (small?393216:786432);
         valley.set("budget",points);
-        let first=0;
-        if(!front && gallery<.095){
-          for(const [x,z,r,rotation] of stones){
-            // Invert the depth distribution in prairie.vert, keeping
-            // all eight samples of each blade in the same draw.
-            const row=(1/(z-r*.68)-.158)/.99;
-            const end=Math.floor((.03125+.96875*row)*points/8)*8;
-            gl.drawArrays(gl.POINTS,first,end-first);
-            first=end;
-            setup(silver);
-            silver.pair("eye",0,0);
-            silver.sample("landscapeMap",2,lake);
-            silver.rect("stone",x,z,r,rotation);
-            gl.drawArrays(gl.TRIANGLES,0,60);
-            valley.use();
-          }
-        }
-        gl.drawArrays(gl.POINTS,first,points-first);
+        gl.drawArrays(gl.POINTS,0,points);
       };
       if (opening>.015 && gallery<.224) {
         const cursorX=frame.x+.5,cursorY=axis+frame.y;
@@ -210,16 +199,20 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
           point[0]=cursorX;point[1]=cursorY;point[2]=time;point[3]=frame.presence;
           trail.push(point);
         }
-        if(gallery<.061){
+        if(gallery<.145){
+          gl.clear(gl.DEPTH_BUFFER_BIT);
           // Capture the same moving panes against the sky before drawing
           // the river. Half resolution softens the reflection naturally.
           const w=Math.ceil(gl.drawingBufferWidth/2), h=Math.ceil(gl.drawingBufferHeight/2);
           mirror.resize(w,h);
           mirror.bind();
           gl.clearBufferfv(gl.COLOR,0,[0,0,0,0]);
-          if(assembly<.135) drawGlass(w,h,false);
+          if(gallery<.062) drawGlass(w,h,false);
           room.bind();
+          gl.enable(gl.DEPTH_TEST);
           setup(stream);
+          stream.pair("eye",0,0);
+          stream.pair("viewport",gl.drawingBufferWidth,gl.drawingBufferHeight);
           const prev=ripples[currentRipple];
           if(frame.presence>.25 && cursorY>.53 && time-prev[2]>.076 && speed>.032 &&
             Math.hypot((cursorX-prev[0])*aspect,cursorY-prev[1])>.013){
@@ -230,9 +223,29 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
           stream.sample("landscapeMap",2,lake);
           stream.sample("reflection",0,mirror.color);
           stream.sample("grain",1,grain);
-          gl.drawArrays(gl.TRIANGLES,0,3);
+          gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,514,140);
         }
+        if(gallery<.095){
+          gl.enable(gl.DEPTH_TEST);
+          setup(silver);
+          silver.pair("eye",0,0);
+          silver.sample("landscapeMap",2,lake);
+          for(const [cx,cy,diameter,rotation,kind] of stones){
+            const x=cx/2720;
+            const radius=diameter/5440*Math.min(16/9,aspect)/Math.hypot(1,(x-.5)*aspect);
+            silver.rect("stone",x,cy/1530,radius,rotation);
+            gl.depthMask(false);
+            silver.int("kind",-1);
+            gl.drawArrays(gl.TRIANGLES,0,6);
+            gl.depthMask(true);
+            silver.int("kind",kind);
+            gl.drawArrays(gl.TRIANGLES,0,vertices[kind]);
+          }
+        }
+        gl.depthMask(false);
         drawValley(false);
+        gl.depthMask(true);
+        gl.disable(gl.DEPTH_TEST);
         if(gallery<.1 && trail.some(point=>point[1]<.52 && point[3]>.02)){
           setup(shootingStar);
           trail.forEach(([x,y,start,force],i)=>shootingStar.rect("path["+i+"]",x,y,start,force*Math.max(0,1-gallery*10)));

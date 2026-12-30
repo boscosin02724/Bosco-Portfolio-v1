@@ -19,7 +19,8 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
   const { gl } = gpu;
   const scans = new Map<number,Scan>();
   const pending = new Set<number>();
-  const field = gpu.target();
+  // Depth lets the blades intersect the meadow sculptures.
+  const field = gpu.target(true);
   const paths = gl.createVertexArray();
   const subset = gl.createBuffer();
   let route = "", capacity = 0, step = 1;

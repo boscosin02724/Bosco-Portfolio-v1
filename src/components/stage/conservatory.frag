@@ -39,27 +39,27 @@ void main() {
   vec3 space=vec3(0.);
   if(garden<1.){
     vec2 screen=vec2(uv.x,1.-uv.y);
-    vec2 q=lakeUV(screen,gallery);
+    vec2 q=terrainUV(screen);
+    q.y=max(q.y,screen.y*.75);
     // The moon sits above the glass, clear of the moving film on narrow screens.
     vec2 moon=vec2(.6144,.4581);
     vec2 original=(q-moon)*vec2(1.77778,1.);
-    float terrain=smoothstep(.511,.565,q.y);
-    vec3 land=textureLod(landscapeMap,q,3.8*terrain).rgb;
+    float terrain=smoothstep(.512,.56,q.y);
+    vec3 land=textureLod(landscapeMap,q,1.5*terrain).rgb;
     if(length(original)<.032)
       land=mix(textureLod(landscapeMap,q+vec2(.036,0.),0.).rgb,land,smoothstep(.017,.032,length(original)));
-    vec2 disc=(screen-vec2(.605,.166))*vec2(aspect,1.)+eye*.045;
+    vec2 disc=(screen-vec2(.614,.173))*vec2(aspect,1.)+eye*.045;
     if(length(disc)<.022){
-      vec3 lunar=textureLod(landscapeMap,moon+disc*vec2(.48,.854),0.).rgb;
-      land=mix(land,lunar,1.-smoothstep(.0168,.0182,length(disc)));
+      vec3 lunar=textureLod(landscapeMap,moon+disc*vec2(.60,1.07),0.).rgb;
+      land=mix(land,lunar,1.-smoothstep(.013,.0147,length(disc)));
     }
     land+=vec3(.34,.49,.58)*haze(disc*17.)*.39;
     float ground=terrain;
     float air=fog(q*vec2(5.,17.)+vec2(drift*.39,0.));
-    vec3 dusk=land*vec3(.73,.83,.96)+vec3(.005,.012,.031);
-    // Let the particle layer supply the fine grain as the camera takes off.
-    float dissolve=smoothstep(.002,.043,gallery);
-    space=dusk*mix(1.,.22-.19*dissolve,ground);
-    space+=vec3(.045,.079,.098)*air*haze(vec2(0.,(q.y-.47)*8.));
+    vec3 dusk=land*mix(vec3(.76,.86,1.),vec3(.94,.98,1.),smoothstep(.14,.54,q.y));
+    float dim=smoothstep(.001,.047,gallery);
+    space=mix(dusk,vec3(.012,.022,.033),ground*(.75+.25*dim));
+    space+=vec3(.03,.054,.063)*air*haze(vec2(0.,(q.y-.47)*9.));
     space+=.092*mix(vec3(brilliance),ambient,.81)*haze(p*vec2(1.65,3.7));
     space*=1.-smoothstep(.066,.218,gallery);
   }

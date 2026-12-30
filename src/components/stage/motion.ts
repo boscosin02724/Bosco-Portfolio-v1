@@ -78,16 +78,17 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     elapsedLoading += dt;
     // Smooth discrete readiness steps. Never advance past an asset we
     // have not received. Slow or blocked media can still use the poster.
-    const next = Math.min(ready, frame.progress + dt*(1.41-.79*frame.progress));
+    const next = Math.min(ready, frame.progress + dt*(.92-.46*frame.progress));
     frame.progress = Math.max(frame.progress,next);
     const value = Math.floor(100*frame.progress+.0001);
     if (percentage!==value) {
       percentage=value;
-      readout.firstElementChild!.textContent=String(value).padStart(2,"0");
+      readout.style.setProperty("--loaded",String(frame.progress));
+      readout.querySelector("span")!.textContent=String(value).padStart(2,"0");
       readout.setAttribute("aria-valuenow",String(value));
     }
     if (percentage===100) completion+=dt;
-    if (completion>=.115 || elapsedLoading>4.6) finish();
+    if (completion>=.19 || elapsedLoading>4.6) finish();
   }
   let video: HTMLVideoElement | undefined;
   const wake = () => {

@@ -1,3 +1,4 @@
+import { Opening } from "./Opening";
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
@@ -196,10 +197,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
     <CaseNav filter={Math.max(0,section)} choose={choose}/>
     <h1 className="sr-only">Bosco Sin — Selected projects</h1>
     <canvas className="scene" ref={canvas} aria-hidden="true"/>
-    <div className="opening-readout" role="progressbar" aria-label="Loading showreel"
-      aria-hidden={!loading} aria-valuemin={0} aria-valuemax={100} aria-valuenow={0}>
-      <span>00</span><sup>%</sup>
-    </div>
+    <Opening loading={loading}/>
     <CoverReel video={reel} shown={intro} projecting={intro || projecting} blocked={blocked} loading={loading} paused={previewPaused}
       pause={pausePreview} enter={()=>select(INTRO)} play={()=>setPanel("reel")}/>
     <section className="clearing-page" aria-label="Introduction" aria-hidden={!statement} inert={!statement}>

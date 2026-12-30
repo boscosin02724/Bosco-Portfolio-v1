@@ -120,10 +120,10 @@ void main() {
   float highlight=.054*ridge(6.5*band)+.023*ridge(47.*(band+.16));
   vec3 pearl=mix(vec3(.72,.83,1.),vec3(1.,.84,.78),.5+.5*cos(7.*p.x+plate+.23*time));
   // Pick up the sky and the grass in the polished edges of the projection.
-  float foot=smoothstep(.61,.79,screen.y)*(1.-smoothstep(.01,.091,gallery));
+  float foot=smoothstep(.50,.705,screen.y)*(1.-smoothstep(.01,.091,gallery));
   float blades=smoothstep(.024,.138,outside.g-outside.r);
   pearl=mix(pearl,normalize(outside+.041)*1.33,.47);
-  c=mix(c,outside,foot*(.19+.66*blades));
+  c=mix(c,outside,foot*(.43+.43*blades));
   float caustic=(.32+.63*hot+.37*touch)*(1.-.56*focus);
   c+=pearl*(highlight+.046*touch+.023*pow(length(sheet-.5),2.));
   c+=wall*(.074+.31*hot+.24*touch)*pearl;

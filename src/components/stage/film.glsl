@@ -1,8 +1,8 @@
 uniform float mediaAspect;
 // Preserve lettering through glass joints and keep the centre in frame on phones.
 vec2 projectionUV(vec2 screen) {
-  float span=clamp(aspect/mediaAspect,.795,1.)*1.115/.82;
-  return .5+(screen-vec2(.5,.450))*span*vec2(1.,mediaAspect/aspect);
+  float span=clamp(aspect/mediaAspect,.795,1.)*1.188/.82;
+  return .5+(screen-vec2(.5,.406))*span*vec2(1.,mediaAspect/aspect);
 }
 vec2 sourceUV(vec2 screen) {
   vec2 p=projectionUV(screen)-.5;

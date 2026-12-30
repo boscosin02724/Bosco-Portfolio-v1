@@ -14,8 +14,8 @@ float develop() {
   return smoothstep(.03+.16*depth,.83+.17*depth,opening);
 }
 float assembly() {
-  float lag=.014*depth+.007*abs(windowRect.x-.42);
-  return smoothstep(.003+lag,.116+lag,gallery);
+  float t=clamp(gallery/(.115+.014*depth+.006*abs(windowRect.x-.42)),0.,1.);
+  return t*(1.+t*(1.-t));
 }
 vec2 localCut(vec2 uv) {
   return mix(mix(north.xy,north.zw,uv.x),mix(south.xy,south.zw,uv.x),uv.y);
@@ -33,10 +33,10 @@ vec3 paneAt(vec2 local,float face) {
   vec2 pos=d*vec2(cos(yaw),cos(tilt))*vec2(.36+.64*a,.015+.985*a);
   vec2 pivot=mix(vec2(.5,.552),middle,a)-.5;
   // Lift the plates clear of the shore as the camera skims the grass.
-  pivot.y-=.042+.047*smoothstep(.0,.077,crossing);
+  pivot.y-=.104+.02*smoothstep(.0,.077,crossing);
   pivot+=drift*vec2(.013,.012)*(.2+depth)*a;
   pivot+=vec2(.003,.004)*depth*a*vec2(sin(.29*time+1.3*plate),cos(.24*time+2.1*plate));
-  float z=1.105+.025*depth+dot(pivot+pos,drift*vec2(.008,.006))
+  float z=1.178+.025*depth+dot(pivot+pos,drift*vec2(.008,.006))
           +dot(d,vec2(aspect*sin(yaw),sin(tilt)))*.52;
   // Offset each centre on an arc. Faces keep their film UVs while the
   // paths converge and the front and back surfaces separate in depth.

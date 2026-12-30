@@ -3,7 +3,8 @@ uniform sampler2D grain;
 uniform float opening;
 uniform float gallery;
 uniform vec4 splash[7];
-in vec2 uv;
+in vec2 atlas;
+uniform vec2 viewport;
 out vec4 result;
 
 float noiseAt(vec2 p){return texture(grain,p/256.).r-.5;}
@@ -12,7 +13,7 @@ float noiseAt(vec2 p){return texture(grain,p/256.).r-.5;}
 vec2 ripple(vec2 screen,vec4 origin){
   float age=time-origin.z;
   if(age<0. || age>1.45)return vec2(0.);
-  vec2 impact=lakeUV(origin.xy,0.);
+  vec2 impact=terrainUV(origin.xy);
   if(impact.y<bankLine(impact.x) && inlet(impact)<.25)return vec2(0.);
   vec2 d=(screen-origin.xy)*vec2(aspect,mix(4.8,2.15,smoothstep(.58,1.,origin.y)));
   float r=length(d);
@@ -21,20 +22,44 @@ vec2 ripple(vec2 screen,vec4 origin){
   float wave=sin(front*196.-3.*age+.33*sin(35.*d.x+time))+.32*sin(front*317.+age);
   return d/max(.004,r)*wave*envelope*origin.w*exp(-2.5*age);
 }
+// Clear the original silhouettes beneath the dimensional glass pieces.
+// Neighbouring grass keeps the hollow frame open as the camera passes.
+vec2 clearProp(vec2 q,vec2 center,vec2 radius,float side){
+  vec2 delta=(q-center)/radius;
+  float mask=1.-smoothstep(.75,1.1,dot(delta,delta));
+  return q+vec2(side*radius.x*2.03,0.)*mask;
+}
+vec3 soil(vec2 q){
+  vec2 p=q;
+  if(q.y>.58 && q.y<.68){
+    p=clearProp(p,vec2(.285,.605),vec2(.010,.012),-1.);
+    p=clearProp(p,vec2(.478,.601),vec2(.010,.012),1.);
+  }
+  if(q.y>.66){
+    p=clearProp(p,vec2(.1365,.758),vec2(.026,.045),1.);
+    p=clearProp(p,vec2(.323,.747),vec2(.033,.049),1.);
+    p=clearProp(p,vec2(.868,.707),vec2(.026,.042),-1.);
+    p=clearProp(p,vec2(.928,.732),vec2(.019,.025),1.);
+    p=clearProp(p,vec2(.778,.734),vec2(.015,.02),-1.);
+  }
+  vec3 land=textureLod(landscapeMap,p,.65).rgb;
+  return land*vec3(.963,.987,.98)+vec3(.002,.006,.009);
+}
 void main(){
+  vec2 uv=gl_FragCoord.xy/viewport;
   vec2 screen=vec2(uv.x,1.-uv.y);
-  if(screen.y<.518)discard;
-  // Reproject the shoreline with the same camera height as the grass.
-  // The bank is roughly one world unit away at the start of the dive.
-  float travel=advanceLake(gallery);
-  float shift=(descent(gallery)-.337*travel)/max(.30,1.-travel);
-  screen.y+=shift;
-  vec2 q=lakeUV(screen,0.);
+  vec2 q=atlas;
+  float alpha=smoothstep(.015,.77,opening)*smoothstep(.511,.536,q.y)*(1.-smoothstep(.041,.145,gallery));
+  if(alpha<.001)discard;
+  vec3 land=soil(q);
+  // Retain a shaded bed behind the roots while the camera passes them.
+  float shade=smoothstep(.018,.067,gallery);
+  land=mix(land,land*vec3(.23,.32,.26)+vec3(.003,.008,.009),shade);
   float coast=bankLine(q.x);
   float edge=q.y-coast;
   float bay=inlet(q);
-  float cover=max(bay,smoothstep(-.006,.007,edge));
-  if(cover<.003)discard;
+  float cover=max(bay,smoothstep(-.006,.007,edge))*(1.-smoothstep(.035,.062,gallery));
+  if(cover<.003){result=vec4(land*alpha,alpha);return;}
   vec2 p=vec2((uv.x-.5)*aspect,uv.y);
   float swell=noiseAt(p*vec2(8.,64.)+vec2(.27,-.55)*time);
   float chop=noiseAt(p*vec2(28.,257.)+vec2(.6,1.2)*time+swell);
@@ -47,8 +72,8 @@ void main(){
   vec2 bend=vec2(.018*wave,.038*wave)+vec2(.009,.023)*drops;
   vec3 lake=texture(landscapeMap,vec2(q.x,min(.994,q.y))+bend*.38).rgb;
   vec3 sky=texture(landscapeMap,vec2(q.x,.42-.26*reach)+bend).rgb;
-  vec3 color=mix(lake,sky,.75*smoothstep(.915,1.,q.y))*vec3(.34,.46,.58);
-  vec2 ray=vec2(uv.x,.30+2.07*(screen.y-.748))+bend*vec2(1.78/aspect,2.62);
+  vec3 color=mix(lake,sky,.75*smoothstep(.915,1.,q.y))*vec3(.59,.72,.785);
+  vec2 ray=vec2(uv.x,.32+2.07*(screen.y-.798))+bend*vec2(1.78/aspect,2.62);
   if(bay>0.)ray=vec2(uv.x-.13,.43+3.6*(q.y-.65))+bend;
   vec4 light=vec4(0.);
   for(int i=-4;i<=4;i++){
@@ -59,6 +84,5 @@ void main(){
   color*=1.-.52*light.a;
   color+=light.rgb*vec3(.53,.68,.76)*(.91+.48*wave)*(1.-smoothstep(.07,.17,gallery));
   color+=vec3(.085,.15,.17)*(.34*drops.y+.11*drops.x+.42*wave);
-  cover*=smoothstep(.015,.77,opening)*(1.-smoothstep(.033,.061,gallery));
-  result=vec4(color*cover,cover);
+  result=vec4(mix(land,color,cover)*alpha,alpha);
 }
