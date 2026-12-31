@@ -4,6 +4,7 @@ uniform vec3 right;
 uniform vec3 up;
 uniform float floorY;
 uniform float printHeight;
+uniform int halo;
 flat out int pass;
 out vec2 uv;
 out float lip;
@@ -18,7 +19,7 @@ const float depth[6] = float[6](0.,0.,.06,.35,.79,1.);
 const float angle[6] = float[6](0.,0.,.64,1.37,1.83,2.68);
 
 void main() {
-  pass = gl_InstanceID;
+  pass = halo == 1 ? 2 : gl_InstanceID;
   ivec2 pair = corners[gl_VertexID % 6];
   int index = (gl_VertexID / 6 + pair.x) % PERIMETER;
   int band = gl_VertexID / (PERIMETER * 6) + pair.y;

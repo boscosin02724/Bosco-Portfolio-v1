@@ -1,55 +1,54 @@
 import { Opening } from "./Opening";
-import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, ChevronUp, ChevronDown, Pause, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, LayoutGrid, Pause, Play } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { CaseNav } from "./CaseNav";
 import { CoverReel } from "./CoverReel";
 import { GalleryPanel, type Panel } from "./GalleryPanel";
-import { collection, groups, linkTo, number, plateFor, previews, rowFor, rows } from "./catalog";
+import { collection, linkTo, number, plateFor, previews, rows } from "./catalog";
 import { openProject } from "./openProject";
 import { mountStage } from "./stage/motion";
 import { bindGestures } from "./stage/gestures";
 import { wrap } from "./stage/renderer";
 
 type Selection = { section: number; index: number; displaySection: number };
-// The reel and the introduction are stops on the way to the gallery,
-// never extra filters or projects. Positive IDs belong to the catalogue.
-const REEL = -1, INTRO = 0;
-const lastSection = groups.length-1;
+const REEL = -1, INTRO = 0, GALLERY = 1;
+// Photography and the two unfeatured pieces stay available in Works.
+const excluded = new Set(["billies-escape-airpod","social-media-post-design","photographic-art"]);
+const list = rows.slice(1).flat().filter(p=>!p.external && !excluded.has(p.slug));
+const featuredIndex = (slug?:string) => list.findIndex(p=>p.slug===slug);
 function readLocation(): Selection {
   const query = new URLSearchParams(location.search);
   const requested = Number(query.get("category"));
   const path = location.pathname.replace(/\/$/,"");
   const slug = path.startsWith("/projects/") ? path.slice(10) : query.get("piece");
-  const valid = Number.isInteger(requested) && requested>0 && requested<=lastSection;
-  // Older bookmarks contain six category numbers. The piece always
-  // identifies the correct row, even after regrouping the archive.
-  const legacy = requested === 4 ? 2 : requested === 5 ? 3 : 0;
-  const section = slug ? rowFor(slug) : valid ? requested : legacy || (location.hash==="#work" ? 1 : location.hash==="#intro" ? INTRO : REEL);
-  const index = Math.max(0,rows[Math.max(1,section)].findIndex(p=>p.slug===slug));
-  return {section,index,displaySection:Math.max(1,section)};
+  // Resolve old category bookmarks into the continuous rail.
+  const legacy = requested===4 ? 2 : requested===5 ? 3 : requested;
+  const first = rows[legacy]?.[0];
+  const section = slug || (legacy>0 && first) || location.hash==="#work" ? GALLERY : location.hash==="#intro" ? INTRO : REEL;
+  const target = slug==="3d-animation" ? rows[3][0].slug : slug || first?.slug;
+  const index = Math.max(0,featuredIndex(target));
+  return {section,index,displaySection:GALLERY};
 }
 function requestedPanel(): Panel | null {
   if (location.hash === "#reel") return "reel";
   const query = new URLSearchParams(location.search);
   if (location.hash === "#index" || query.get("category") === "0" ||
-    query.get("category") === "6" || query.get("piece") === "photographic-art") return "projects";
+    query.get("category") === "6" || query.get("piece")==="all-projects") return "projects";
   return null;
 }
 
 export function Exhibition({ expanded }: { expanded: boolean }) {
   const [selection, setSelection] = useState(readLocation);
   const current = useRef(selection);
-  const positions = useRef(groups.map((_,i)=>i===selection.section ? selection.index : 0));
+  const position = useRef(selection.index);
   const { section, index, displaySection } = selection;
   const intro = section===REEL;
   const statement = section===INTRO;
   const inGallery = section>0;
-  const list = rows[displaySection];
   const piece = list[index];
   const total = list.length;
   const [panel, setPanel] = useState<Panel | null>(requestedPanel);
-  const [indexGroup,setIndexGroup] = useState(0);
   const [pause, setPause] = useState(false);
   const reduce = !!useReducedMotion();
   const root = useRef<HTMLElement>(null);
@@ -57,6 +56,12 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   const stage = useRef<ReturnType<typeof mountStage> | null>(null);
   const movie = useRef<HTMLVideoElement>(null);
   const blocked = expanded || !!panel;
+  const [covered, setCovered] = useState(false);
+  const suspended = expanded || panel==="reel" || (panel==="projects" && covered);
+  const moveGlass = useCallback((exit:number, opaque:boolean) => {
+    stage.current?.clearGlass(exit);
+    setCovered(opaque);
+  },[]);
   const stop = reduce || pause;
   const reel = useRef<HTMLVideoElement>(null);
   const [previewPaused, pausePreview] = useState(reduce);
@@ -67,37 +72,34 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   const clip = previews[piece.slug];
   const poster = plateFor(piece);
 
-  // Remember the last horizontal position separately in each discipline.
   // One history entry describes the gallery, including its exact cover.
   const select = useCallback((section: number, target?: number, write = true) => {
-    const row = rows[Math.max(1,section)];
-    const index = section>0 ? wrap(target ?? positions.current[section],row.length) : 0;
-    if (section>0) positions.current[section]=index;
+    const index = section>0 ? wrap(target ?? position.current,list.length) : 0;
+    if (section>0) position.current=index;
     // Keep the actual last landscape in view when travelling backwards.
     const next = section>0 ? { section, index, displaySection:section } : { ...current.current, section };
     current.current=next;
     setSelection(next);
     if (write && location.pathname==="/") {
-      const url = section===REEL ? "/" : section===INTRO ? "/#intro" : "/?category="+section+"&piece="+row[index].slug+"#work";
+      const url = section===REEL ? "/" : section===INTRO ? "/#intro" : "/?piece="+list[index].slug+"#work";
       if (location.pathname+location.search+location.hash!==url) history.replaceState(null,"",url);
     }
   },[]);
   const step = useCallback((by:number) => {
     const {section,index}=current.current;
-    if(section>0 && rows[section].length>1) select(section,index+by);
+    if(section>0 && list.length>1) select(section,index+by);
   },[select]);
   const changeSection = useCallback((by:number) => {
     const next=current.current.section+by;
-    if (next>=REEL && next<=lastSection) select(next);
+    if (next>=REEL && next<=GALLERY) select(next);
   },[select]);
   const jump = useCallback((end:boolean)=>{
     const {section}=current.current;
-    if (section>0) select(section,end?rows[section].length-1:0);
-    else select(end ? lastSection : REEL);
+    if (section>0) select(section,end?list.length-1:0);
+    else select(end ? GALLERY : REEL);
   },[select]);
   const close = useCallback(()=>{
     setPanel(null);
-    setIndexGroup(0);
     if (requestedPanel() && location.pathname==="/") select(current.current.section,current.current.index);
   },[select]);
 
@@ -108,13 +110,13 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   }, []);
   useLayoutEffect(() => {
     stage.current?.set({
-      items:list, index, category:displaySection, section, blocked, reduced:reduce,
+      items:list, index, category:displaySection, section, blocked:suspended, reduced:reduce,
       stop:intro ? previewPaused : stop, clip:movie.current ?? undefined, reel:reel.current!
     });
-  }, [list,index,stop,blocked,intro,displaySection,previewPaused,reduce,section]);
+  }, [list,index,stop,suspended,intro,displaySection,previewPaused,reduce,section]);
   useEffect(() => {
     const video = movie.current;
-    if (!video || stop || blocked || !inGallery) return;
+    if (!video || stop || suspended || !inGallery) return;
     const start = () => {
       if (document.hidden) video.pause();
       else void video.play().catch(() => {});
@@ -126,7 +128,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       document.removeEventListener("visibilitychange",start);
       video.pause();
     };
-  }, [clip,stop,blocked,inGallery]);
+  }, [clip,stop,suspended,inGallery]);
 
   useEffect(() => {
     const bar=root.current!;
@@ -135,9 +137,9 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
     const historyChange = () => {
       if (location.pathname !== "/") return;
       const next = readLocation();
-      const explicit = new URLSearchParams(location.search).has("piece");
+      const slug=new URLSearchParams(location.search).get("piece");
+      const explicit = !!location.search && (!slug || featuredIndex(slug)>=0);
       select(next.section, explicit ? next.index : undefined, false);
-      setIndexGroup(0);
       setPanel(requestedPanel());
     };
     const focus = (event: Event) => {
@@ -147,8 +149,8 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       }
       const path = (event as CustomEvent<string>).detail;
       const item = collection.find(p => linkTo(p) === path);
-      const group = rowFor(item?.slug || "3d-animation");
-      select(group, Math.max(0, rows[group].findIndex(p=>p===item)), false);
+      const target=featuredIndex(item?.slug);
+      select(GALLERY,target<0 ? undefined : target,false);
       setPanel(null);
     };
     bar.addEventListener("portfolio:focus",focus);
@@ -163,19 +165,16 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       row:()=>Math.max(0,current.current.section), step, section:changeSection, jump,
       neighbour:by=>{
         const target=current.current.section+by;
-        if (target<REEL || target>lastSection) return;
-        return {section:target, items:rows[Math.max(1,target)], index:positions.current[target] || 0};
+        if (target<REEL || target>GALLERY) return;
+        return {section:target, items:list, index:position.current};
       }
     });
   },[blocked,step,changeSection,jump]);
 
-  const choose = useCallback((group:number) => {
-    if (!group) setPanel("projects");
-    else select(group);
-  },[select]);
+  const choose = useCallback(() => setPanel("projects"),[]);
   const pick = (slug: string) => {
-    const group = rowFor(slug);
-    select(group, rows[group].findIndex(p => p.slug === slug));
+    const target=featuredIndex(slug);
+    if(target>=0) select(GALLERY,target);
   };
   const navigate = (e: MouseEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -187,18 +186,18 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       setPanel(link==="/#index" ? "projects" : "reel");
     } else if (link==="/") {
       e.preventDefault();
+      setPanel(null);
       select(REEL);
     }
   };
-  const open = piece.external ? undefined : openProject;
   return <main id="work" className="exhibition archive-home night" ref={root} data-lenis-prevent
     data-intro={!inGallery} data-loading={loading} data-section={section} onClick={navigate}
     onDragStart={e=>e.preventDefault()}>
-    <CaseNav filter={Math.max(0,section)} choose={choose}/>
+    <CaseNav choose={choose}/>
     <h1 className="sr-only">Bosco Sin — Selected projects</h1>
     <canvas className="scene" ref={canvas} aria-hidden="true"/>
     <Opening loading={loading}/>
-    <CoverReel video={reel} shown={intro} projecting={intro || projecting} blocked={blocked} loading={loading} paused={previewPaused}
+    <CoverReel video={reel} shown={intro} projecting={projecting || (intro && !loading)} blocked={suspended} loading={loading} paused={previewPaused}
       pause={pausePreview} enter={()=>select(INTRO)} play={()=>setPanel("reel")}/>
     <section className="clearing-page" aria-label="Introduction" aria-hidden={!statement} inert={!statement}>
       <div className="clearing-copy">
@@ -217,42 +216,26 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       </div>
     </section>
     <section className="exhibit-stage" aria-hidden={!inGallery} inert={!inGallery} aria-label="Selected projects" aria-roledescription="carousel">
-      <button className="wing wing-left" aria-label={"Preview " + list[wrap(index-1,total)].title}
-        hidden={total<2} tabIndex={-1} onClick={()=>step(-1)}/>
-      <button className="wing wing-right" aria-label={"Preview " + list[wrap(index+1,total)].title}
-        hidden={total<2} tabIndex={-1} onClick={()=>step(1)}/>
-      <a className="exhibit-art" href={href} onClick={open} aria-label={"Open "+piece.name}>
+      {[-3,3,-2,2,-1,1].map(offset=>
+        <button key={offset} data-offset={offset} className={"wing "+(offset<0?"wing-left":"wing-right")}
+          aria-label={"Preview " + list[wrap(index+offset,total)].title}
+          tabIndex={-1} onClick={()=>step(offset)}/>
+      )}
+      <a className="exhibit-art" href={href} onClick={openProject} aria-label={"Open "+piece.name}>
         {clip ? <video key={piece.slug} data-slug={piece.slug} ref={movie} poster={poster}
           muted playsInline loop preload="none" src={clip} aria-hidden="true"/>
           : <img key={poster} src={poster} alt={piece.name} fetchPriority={intro?"low":"high"}/>}
       </a>
       <div key={section} className="exhibit-caption" aria-live="polite" aria-atomic="true">
-        <a href={href} onClick={open} key={section+piece.slug}>
+        <a href={href} onClick={openProject} key={section+piece.slug}>
           <h2>{piece.title}</h2>
           <p className="print-type">{piece.slug==="tiffany-macau-2027" ? "Concept design" : piece.discipline.split(" / ")[0]}</p>
           <p className="print-name">{piece.subtitle}</p>
         </a>
       </div>
-      <div className="category-tools" role="group" aria-label="Project categories">
-        {groups.map((group,i)=>{
-          const delta=i-displaySection;
-          const label=i===0 ? "Introduction" : group;
-          const visible=Math.abs(delta)<=1;
-          return <button key={i} className="category-row" aria-current={!delta ? "true" : undefined}
-            aria-hidden={!visible} tabIndex={visible ? 0 : -1}
-            aria-label={!delta ? "Browse "+label : (delta<0 ? "Up to " : "Down to ")+label}
-            style={{"--row":delta} as React.CSSProperties}
-            onClick={()=>{
-              if(delta) select(i);
-              else {setIndexGroup(displaySection);setPanel("projects")}
-            }}>
-            {delta<0 && <ChevronUp/>}
-            {i>0 && <small>{number(i-1)}</small>}{label}
-            {delta>0 && <ChevronDown/>}
-          </button>;
-        })}
-      </div>
-      <a className="view-piece" href={href} onClick={open}>{piece.external ? "Visit photography" : "View project"}<ArrowUpRight/></a>
+      <button className="rail-intro" onClick={()=>select(INTRO)}><ArrowUp size={15}/> Introduction</button>
+      <button className="rail-works" onClick={choose}><LayoutGrid size={15}/> View all projects</button>
+      <a className="view-piece" href={href} onClick={openProject}>View project<ArrowUpRight/></a>
       <div className="playback-tools">
         {!reduce && <button className="pause-scene" onClick={()=>setPause(v=>!v)}
           aria-label={pause?"Resume motion":"Pause motion"} title={pause?"Resume motion":"Pause motion"}>
@@ -267,7 +250,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
         </>}
       </div>
     </section>
-    {!expanded && panel && <GalleryPanel panel={panel} initial={indexGroup} close={close} pick={pick}/>}
+    {!expanded && panel && <GalleryPanel moveGlass={moveGlass} panel={panel} initial={0} close={close} pick={pick}/>}
   </main>;
 }
 

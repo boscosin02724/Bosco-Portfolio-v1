@@ -1,4 +1,4 @@
-import { loadingFlow } from "./loadingFlow";
+import { openingDiameter } from "./loadingFlow";
 import type { Exhibit } from "../catalog";
 import { createRenderer, wrap, type Frame } from "./renderer";
 
@@ -7,8 +7,7 @@ const clamp = (x: number, limit = 1) => Math.max(-limit, Math.min(limit, x));
 
 // Damped step response solved analytically. The gesture stays under the
 // finger, then follows its release velocity, even on a slow or 120 Hz panel.
-function spring(x: number, v: number, goal: number, dt: number) {
-  const decay = 10.8, frequency = 7.4;
+function spring(x: number, v: number, goal: number, dt: number, decay = 10.8, frequency = 7.4) {
   const a = x - goal, b = (v + decay * a) / frequency;
   const c = Math.cos(frequency * dt), s = Math.sin(frequency * dt);
   const damping = Math.exp(-decay * dt);
@@ -45,9 +44,11 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     flight=0;
     pace=requestedPace=1;
     const crossing=destination>=statement && depart>=statement;
-    const duration=shortcut ? 6.1 : crossing ? (destination<depart ? 11.4 : 14.4)
-      : destination<depart ? 18.6 : 26.4;
-    travelTime=Math.max(.24,duration*Math.abs(destination-depart));
+    const distance=Math.abs(destination-depart);
+    // A reverse gesture is navigation, so take a shorter route back.
+    travelTime=destination<depart
+      ? Math.max(.24,Math.min(1.65,distance*2.6))
+      : Math.max(.24,distance*(shortcut ? 6.1 : crossing ? 8 : 26.4));
     target=destination;
   };
   let preview: Preview | undefined;
@@ -56,7 +57,8 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     const v=value.toFixed(3);
     if (host.style.getPropertyValue(key)!==v) host.style.setProperty(key,v);
   };
-  let flow = loading ? loadingFlow(readout.querySelector("canvas")!) : undefined;
+  const openingDuration=1.7;
+  let landscapeTime = 0;
   let waiting = loading, elapsedLoading = 0, completion = 0, percentage = 0;
   const frame: Frame = {
     gallery:target, reveal:0, progress:loading?0:1, opening:loading?0:1,
@@ -65,6 +67,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     trailX: 0, trailY: 0, presence: 0, impulse: 0
   };
   let gpu: ReturnType<typeof createRenderer> = null;
+  let wheelOffset=0, wheeling=false;
   let goal = position, velocity = 0, dragging = false, origin = position;
   let px = 0, py = 0, inside: -1 | 0 | 1 | null = null, hasPointer = false;
   let id = 0, previous = 0, start = 0, paused = false, hidden = false, done = false;
@@ -73,9 +76,6 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   const finish = () => {
     if (!waiting || done) return;
     waiting = false;
-    flow = undefined;
-    const overlay=readout.querySelector("canvas")!;
-    overlay.width=overlay.height=1;
     onReady();
   };
   function advanceOpening(dt: number, ready: number) {
@@ -93,23 +93,18 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     }
     if (percentage===100) {
       completion+=dt;
-      // Start the reel behind the disc so the two scenes overlap.
-      frame.opening=ramp(.12,1.38,completion);
-      const zoom=ramp(0,1.4,completion);
-      readout.style.setProperty("--zoom",String(1+zoom*.48+zoom**3*3.2));
-      readout.style.setProperty("--disc-ink",String(1-ramp(.34,1.16,completion)));
-      readout.style.setProperty("--veil",String(1-ramp(.23,1.3,completion)));
-    } else {
-      readout.style.setProperty("--zoom",String(1-.035*Math.sin(Math.PI*frame.progress)**2));
+      // Opening drives both the round lens and the fan of film panes.
+      frame.opening=Math.max(0,Math.min(1,(completion-.085)/(openingDuration-.085)));
+      readout.style.setProperty("--disc-ink",String(1-ramp(.1,.39,completion)));
     }
-    flow?.(elapsedLoading,Math.min(1,completion/1.48));
-    if (completion>=1.48) finish();
+    if (completion>=openingDuration) finish();
   }
   let video: HTMLVideoElement | undefined;
   const wake = () => {
     if (!id && !document.hidden && !done) id = requestAnimationFrame(render);
   };
   const reset = () => {
+    wheelOffset=0; wheeling=false;
     frame.track = frame.flow = goal;
     dragging = false;
     frame.direction = velocity = frame.hover = frame.left = frame.right = 0;
@@ -128,6 +123,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   };
   const resize = () => {
     try {
+      if(waiting)readout.style.setProperty("--glass-radius",openingDiameter(host.clientWidth,host.clientHeight)/2+"px");
       gpu?.resize(host.clientWidth, host.clientHeight, quality);
       wake();
     } catch (error) { fallback(error); }
@@ -166,7 +162,6 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     if (still) {
       reset();
       frame.arrival = 0;
-      frame.scenery=frame.category;
       rowVelocity=0;
       frame.sectionBlend = 1;
       frame.leaving = undefined;
@@ -182,15 +177,22 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       }
       // Track a drag directly. On release, settle without a speed cap
       // or stored momentum that would fight a change of direction.
-      const tracking=preview && section>0 && preview.section>0;
-      const sceneGoal=preview && tracking
-        ? approach(frame.category,preview.section,preview.amount) : frame.category;
-      frame.scenery=Math.abs(sceneGoal-frame.scenery)<.003
-        ? sceneGoal : approach(frame.scenery,sceneGoal,1-Math.exp(-dt*(tracking ? 34 : 5.6)));
+      // Hold each landscape, then morph over eight seconds. Pausing
+      // or opening Works freezes both the clock and the current blend.
+      if(frame.gallery>.94 && section>0){
+        landscapeTime=(landscapeTime+dt)%54;
+        const phase=landscapeTime%18;
+        frame.scenery=1+Math.floor(landscapeTime/18)+Math.max(0,(phase-10)/8);
+      }
       if (!dragging) {
-        [frame.track, velocity] = spring(frame.track, velocity, goal, dt);
-        if (Math.abs(goal - frame.track) < .00025 && Math.abs(velocity) < .002) {
-          frame.track = goal;
+        const target=goal+wheelOffset;
+        // Preserve velocity between wheel events. A short tracking spring
+        // gives way to a softer snap once the input has stopped.
+        [frame.track, velocity] = wheeling
+          ? spring(frame.track,velocity,target,dt,22,6)
+          : spring(frame.track,velocity,target,dt,13.5,6);
+        if (Math.abs(target - frame.track) < .00025 && Math.abs(velocity) < .002) {
+          frame.track = target;
           velocity = 0;
         }
       }
@@ -213,7 +215,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     // Ease each panel independently so the highlight travels between cards.
     const focus = (last: number, side: number) => {
       if (still) return 0;
-      const active = inside === side && !preview && !dragging && Math.abs(frame.track - goal) < .08;
+      const active = inside === side && !preview && !wheeling && !dragging && Math.abs(frame.track - goal) < .08;
       return approach(last, active ? 1 : 0, 1 - Math.exp(-dt * (active ? 10.4 : 8.3)));
     };
     frame.hover = focus(frame.hover, 0);
@@ -224,8 +226,10 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     const p=frame.gallery;
     // Selection changes as soon as the gesture commits. The last video
     // frames are still visible until the glass stops carrying the film.
-    if(projecting!==(p<.19)) {
-      projecting=p<.19;
+    // Let the film run inside the changing silhouette before enabling the controls.
+    const showFilm=p<.19 && (!waiting || frame.opening>.2);
+    if(projecting!==showFilm) {
+      projecting=showFilm;
       onFilm(projecting);
     }
     frame.selected=frame.list[wrap(goal,frame.list.length)].slug;
@@ -243,7 +247,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     ink("--intro-x",frame.x);
     ink("--intro-y",frame.y);
     ink("--work-ink",ramp(.87,.974,p));
-    ink("--reel-ink",(1-ramp(.002,.184,p))*ramp(.26,.79,frame.opening));
+    ink("--reel-ink",(1-ramp(.002,.184,p))*ramp(.58,.98,frame.opening));
     const switching = preview && section>0 && preview.section>0;
     ink("--caption-ink",switching ? 1-ramp(.04,.24,preview!.amount) : ramp(.65,.96,frame.sectionBlend)*ramp(.91,.992,p)*ramp(.66,.99,frame.reveal));
     const visual = preview && switching ? {
@@ -327,9 +331,6 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
         frame.leaving=undefined;
         frame.sectionBlend=1;
       }
-      if(section<=0 || frame.gallery<.94){
-        frame.scenery=category;
-      }
       frame.category=category;
       video = clip;
       frame.list = items;
@@ -344,7 +345,17 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       }
       wake();
     },
+    clearGlass(amount:number) {
+      if(frame.glassExit===amount)return;
+      frame.glassExit=amount;
+      ink("--stage-ui",1-ramp(0,.53,amount));
+      wake();
+    },
+    enteringGallery() {
+      return !!gpu && !paused && !reduced && target===1 && flight<1 && travelTime>0;
+    },
     fastForward(by:number) {
+      if(by<0 && target===statement)return false;
       if (!gpu || hidden || paused || reduced || preview || flight===1 || !travelTime) return false;
       const continuing=by>0 ? depart<target : depart>target;
       const folding=target===statement && depart<target;
@@ -372,17 +383,21 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       preview.goal=Math.min(1,fraction);
       wake();
     },
+    wheel(offset?:number) {
+      wheeling=offset!==undefined && !paused && !reduced;
+      wheelOffset=wheeling ? offset! : 0;
+    },
     drag(delta: number) {
       if (paused || reduced || frame.list.length===1) return;
       if (!dragging) origin = frame.track;
       dragging = true;
-      frame.track = origin + clamp(delta, 1.06);
+      frame.track = origin + clamp(delta, 5);
       velocity = 0;
     },
     release(speed: number) {
       if (!dragging) return;
       dragging = false;
-      velocity = clamp(speed, 3.65);
+      velocity = clamp(speed, 8);
     },
     dispose() {
       done = true;

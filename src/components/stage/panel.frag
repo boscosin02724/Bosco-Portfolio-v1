@@ -62,8 +62,16 @@ void main() {
   vec2 seed=vec2(cos(noise*TAU),sin(noise*TAU));
   float nearEdge=exp(-abs(sd)*81.);
   vec2 bend=normalize(q+.0001)*.029*nearEdge;
-  vec3 print=groundGlass(artwork,tex-bend*crop,crop/scale*mix(.009,.004,hover),seed);
-  vec3 veil=groundGlass(behind,screen+bend+q*.031+eye*.23,vec2(.015/aspect,.015),seed);
+  // Reflections are already softened by the water pass. Use filtered
+  // mip levels there and on receding glass instead of two full kernels.
+  vec2 lightUV=screen+bend+q*.031+eye*.23;
+  float soft=pass==1 ? 1. : smoothstep(.66,1.,side)*(1.-hover);
+  vec3 print=texture(artwork,tex-bend*crop,1.55).rgb;
+  vec3 veil=texture(behind,lightUV).rgb;
+  if(soft<1.){
+    print=mix(groundGlass(artwork,tex-bend*crop,crop/scale*mix(.009,.004,hover),seed),print,soft);
+    veil=mix(groundGlass(behind,lightUV,vec2(.015/aspect,.015),seed),veil,soft);
+  }
   vec3 paper=texture(artwork,tex-bend*crop,-.33).rgb;
   print=mix(print,paper,.24+.41*hover);
   vec3 transmitted=veil*1.19+mix(key,fill,.68)*.079;

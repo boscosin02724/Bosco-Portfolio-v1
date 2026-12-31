@@ -1,4 +1,4 @@
-// The path of a grain is continuous: loading filament -> polished
+// The path of a grain is continuous: loading disc -> polished
 // edge -> film grain -> corresponding point in the next scan.
 layout(location=0) in vec3 pointA;
 layout(location=1) in vec4 inkA;
@@ -36,23 +36,6 @@ void main() {
   vec3 hue=mix(vec3(.38,.57,1.),vec3(.97,.98,1.),.35+.65*a);
   vec2 pos;
   if(gallery<1.) {
-    // The filament lives at the same height as the base of the number.
-    // A single, travelling caustic reveals how far the scene has loaded.
-    float u=(r-.5)*1.19;
-    float z=.39+.81*j;
-    float front=.5+u-loadFraction;
-    float focus=exp(-front*front*64.);
-    float lane=(floor(a*7.)-3.)/3.;
-    float roll=sin(7.8*u-.55*time+lane*1.1);
-    float wave=.028*roll+.016*cos(14.*u+.72*time+lane);
-    float scatter=pow(b,4.)*.173+.0035;
-    float y=.552+(.24+.76*abs(u)*2.)*(wave+lane*.028)+sigma*scatter*z;
-    vec2 filament=vec2(.5+u+.008*lane*sin(time),y);
-    filament.y+=focus*.017*(lane+.5*sigma);
-    float strength=.041+.067*step(front,0.)+.115*focus;
-    strength*=.43+1.37*flair+.49*sparkle;
-    hue=mix(hue,vec3(.82,.61,1.),.46*smoothstep(.11,.55,abs(u)));
-
     // Scatter along the actual perimeter, weighted by side length.
     float ratioX=windowRect.z*aspect;
     float halfEdge=windowRect.w+ratioX;
@@ -60,6 +43,9 @@ void main() {
     float f=mod(along,halfEdge);
     vec2 uv=f<ratioX ? vec2(f/ratioX,0.) : vec2(1.,(f-ratioX)/windowRect.w);
     if(along>halfEdge) uv=1.-uv;
+    // Glints follow the corresponding edges, never crossing the film centre.
+    vec2 radial=normalize(uv-.5)*vec2(1./aspect,1.);
+    vec2 start=vec2(.5,.47)+radial*initialSpan*.556;
     vec2 source=windowRect.xy+windowRect.zw*uv;
     vec3 ink=textureLod(movie,sourceUV(source),0.).rgb;
     float luma=dot(ink,vec3(.22,.68,.1));
@@ -72,10 +58,10 @@ void main() {
     vec2 spray=axis2*(wind*.68+vec2(a-.5,j-.5))*driftSize;
     float enter=smoothstep(.04+.19*j,.79+.18*b,opening);
     float emerge=4.*enter*(1.-enter);
-    pos=mix(filament,rim+spray,enter)+axis2*emerge*vec2((a-.5)*.046,-.069+.048*sigma);
+    pos=mix(start,rim+spray,enter)+axis2*emerge*vec2((a-.5)*.046,-.008+.034*sigma);
     float glint=pow(.5+.5*cos(14.*s+plate+time*.71),4.);
     float rest=(.005+.029*glint+.037*flair)*(.26+.74*sparkle);
-    intensity=mix(strength,rest,enter)+emerge*(.048+.136*flair);
+    intensity=enter*rest*smoothstep(.43,.86,opening)+emerge*flair*.033*smoothstep(.17,.37,opening);
     if(gallery>0.) {
       float spread=1.37-1.12*abs(s-.5);
       vec2 germ=vec2(.5+(s-.5)*1.19,.94-a*.75*spread+.09*wind.y);

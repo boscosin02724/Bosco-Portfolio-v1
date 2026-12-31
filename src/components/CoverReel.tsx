@@ -27,13 +27,13 @@ export function CoverReel({ video, shown, projecting, blocked, loading, paused, 
     const film=video.current!;
     let fresh=true;
     const sync=() => {
-      if(!projecting || blocked || loading || paused || failed || document.hidden) film.pause();
+      if(!projecting || blocked || paused || failed || document.hidden) film.pause();
       else void film.play().catch(()=>{ if(fresh && !document.hidden) pause(true); });
     };
     sync();
     document.addEventListener("visibilitychange",sync);
     return () => { fresh=false; document.removeEventListener("visibilitychange",sync); };
-  },[video,loaded,projecting,blocked,loading,paused,failed,pause]);
+  },[video,loaded,projecting,blocked,paused,failed,pause]);
   return <section className="cover-reel" inert={!shown || loading} aria-hidden={!shown || loading} aria-label="Bosco Sin showreel">
     <div className="reel-projection" aria-hidden="true">
       <video ref={video} src={loaded?src:undefined} muted playsInline loop preload="auto" aria-hidden="true"

@@ -25,7 +25,7 @@ import glowFragment from "./glow.frag?raw";
 import waterFragment from "./glassPool.frag?raw";
 
 export type Frame = {
-  dolly?: number; category: number; sectionBlend: number; scenery: number;
+  glassExit?:number; dolly?: number; category: number; sectionBlend: number; scenery: number;
   progress: number; opening: number; gallery: number; reveal: number; selected?: string; reel?: HTMLVideoElement;
   leaving?: { list: Exhibit[]; track: number; category: number };
   list: Exhibit[]; time: number; direction: number; track: number; flow: number;
@@ -42,7 +42,8 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
   const imprints = createImprints(gpu, wake);
   const textures = createTextures(gpu, wake);
   const root = canvas.parentElement!;
-  const links = [".wing-left", ".exhibit-art", ".wing-right"].map(sel => root.querySelector<HTMLElement>(sel));
+  const links = [-3,-2,-1,0,1,2,3].map(offset =>
+    root.querySelector<HTMLElement>(offset ? '.wing[data-offset="'+offset+'"]' : ".exhibit-art"));
   const grain = noiseTexture(gpu);
   const scans = createLandscapes(gpu, wake);
   const space = pointField+"\n"+specimen;
@@ -85,7 +86,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     const portrait = Math.max(0, Math.min(1, (1.53 - aspect) / 1.05));
     axis = .443 - .007 * portrait;
     width = Math.min(h < 520 ? .564 : .601, aspect * (.392 + portrait * .309));
-    wing = Math.max(.358, width / (2 * aspect) + .073);
+    wing = width / (2 * aspect);
     seam = Math.max(.595, axis + width / (2 * aspectOfPrint) + .029);
     sampleStep = scale < .79 ? 3 : scale < .93 || w < 760 ? 2 : 1;
     scans.resize(canvas.width, canvas.height, sampleStep);
@@ -96,16 +97,15 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
 
   const draw = (frame: Frame) => {
     if (gl.isContextLost() || !width) return;
-    const { list, track, flow, time, direction, arrival, idle } = frame;
-    const t = flow - Math.floor(flow);
-    // Always sample the same pair of scans on the return trip.
-    // Decreasing the coordinate rewinds every individual particle path.
+    const { list, track, time, arrival, idle } = frame;
+    // Card travel stays local to pose(). The landscape has its own clock.
+    // Wrap the final morph directly back to the first particle field.
     const lower=Math.floor(frame.scenery);
-    const route=scans.sequence(Math.ceil(frame.scenery),lower,frame.scenery-lower);
+    const route=scans.sequence((Math.ceil(frame.scenery)-1)%3+1,(lower-1)%3+1,frame.scenery-lower);
     const { from,to,blend,key,fill,blue } = route;
     const dolly=frame.dolly ?? 0;
-    const phase = time * .098 + flow * .64;
-    const eyeX = frame.x * .112 + idle * Math.sin(time * .27) * .021 + direction * .042;
+    const phase = time * .098;
+    const eyeX = frame.x * .112 + idle * Math.sin(time * .27) * .021;
     const eyeY = -frame.y * .078 + idle * Math.cos(time * .38) * .009;
     const use = (p: Shader) => {
       p.use();
@@ -115,8 +115,8 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
       p.set("width", width);
       p.set("aspect", aspect);
       p.set("seam", seam);
-      p.set("speed", direction);
-      p.set("travel", t);
+      p.set("speed", 0);
+      p.set("travel", 0);
       p.set("arrival", arrival);
       const growth=Math.min((frame.gallery-.733)/.237,from===0 ? 1-blend : 1);
       p.set("gardenEntry",Math.max(0,Math.min(1,growth)));
@@ -133,7 +133,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
       p.set("presence",frame.presence);
       p.set("impulse",frame.impulse);
       p.set("ratio",ratio);
-      p.set("angle",-.058*direction);
+      p.set("angle",0);
       if(p===rays) p.sample("grain",1,grain);
     };
 
@@ -220,6 +220,8 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     panel.set("floorY", floor);
     panel.set("printHeight", width / aspectOfPrint);
     panel.set("edgeUnit", 1 / (width * height));
+    const highlights: Array<()=>void> = [];
+    const exit=frame.glassExit ?? 0;
     const camera = { width, height, aspect, wing, eyeX, eyeY };
     let loaded = false, lettered = "";
     // Horizontal browsing follows the curved rail, while a change of
@@ -228,25 +230,29 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     const slide=sectionBlend;
     const sign=leaving ? Math.sign(frame.category-leaving.category) : 0;
     function drawRow(items: Exhibit[], position: number, rise: number, exposure: number, outgoing: boolean, distance: number) {
+      exposure*=1-exit*exit;
       const current=Math.round(position);
       panel.set("exposure",exposure*Math.min(1,Math.max(0,(.82-dolly)*7)));
-      const reflection=Math.max(0,1-Math.abs(rise)/.105);
+      const reflection=Math.max(0,1-Math.abs(rise)/.105-exit*5);
       panel.set("reflection",reflection);
-      for (const step of [0,-1,1,-2,2]) {
+      for (const step of [0,-1,1,-2,2,-3,3,-4,4]) {
         const delta=current+step-position;
-        if(Math.abs(delta)>1.52 || (step && items.length===1)) continue;
+        if(Math.abs(delta)>4.21 || (step && items.length===1)) continue;
         const focus=outgoing?0:step===0?frame.hover:step===-1?frame.left:step===1?frame.right:0;
-        const glass=pose(camera,frame,delta,focus,rise,distance);
+        // Let the wings peel outwards as the centre print lifts away from the water.
+        const wingShift=Math.min(1,Math.abs(delta));
+        const glass=pose(camera,frame,delta,focus,rise+exit*(1.48-1.31*wingShift),distance+.14*exit);
+        glass.center[0]+=Math.sign(delta)*wingShift*exit*aspect*1.36;
         if(!outgoing) {
-          if(Math.abs(step)<=1) glass.project(links[step+1]);
+          if(Math.abs(step)<=3) glass.project(links[step+3]);
           if(!step) {
             const gap=(!leaving ? Math.round(glass.gap) : 0)+"px";
             if(root.style.getPropertyValue("--tilt-gap")!==gap) root.style.setProperty("--tilt-gap",gap);
           }
         }
         const item=items[wrap(current+step,items.length)];
-        const label=imprints.get(item);
-        const asset=textures.artwork(item,!outgoing && !step ? frame.video : undefined);
+        const label=Math.abs(delta)<1.5 ? imprints.get(item) : {};
+        const asset=textures.artwork(item,!outgoing && !step ? frame.video : undefined,Math.abs(delta)>1.55);
         if(!step && !outgoing) {
           loaded=asset.ready;
           if (loaded && (label.texture || label.failed)) lettered=item.slug;
@@ -272,7 +278,17 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
         panel.vec3("center",glass.center);
         panel.vec3("right",glass.right);
         panel.vec3("up",glass.up);
-        gl!.drawArraysInstanced(gl!.TRIANGLES,0,6*8*5,focus>.001 ? 3 : reflection>.001 ? 2 : 1);
+        gl!.drawArraysInstanced(gl!.TRIANGLES,0,6*8*5,reflection>.001 ? 2 : 1);
+        // A transparent halo must never mark the depth buffer. Draw it
+        // after all glass so its additive light also reaches the wings.
+        if(focus>.001) highlights.push(()=>{
+          panel.vec3("center",glass.center);
+          panel.vec3("right",glass.right);
+          panel.vec3("up",glass.up);
+          panel.pair("cursor",glass.cursorX,glass.cursorY);
+          panel.set("hover",focus);
+          gl!.drawArrays(gl!.TRIANGLES,0,6*8*5);
+        });
         if (label.texture && prominence>.01 && reveal>.001) {
           // Preserve the pane's alpha so the separate water pass never
           // displaces the projected lettering or its shadow.
@@ -307,6 +323,14 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     const lift=1-enter*enter*(3-2*enter);
     const exposure=leaving ? printLight(slide) : 1;
     drawRow(list,track,sign*(slide-1)*.46-.075*lift,exposure*(1-lift*lift),false,(sign>0 ? .83 : -.38)*(1-slide)+2.4*lift);
+    if(highlights.length){
+      gl.depthMask(false);
+      gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);
+      panel.int("halo",1);
+      highlights.forEach(draw=>draw());
+      panel.int("halo",0);
+      gl.depthMask(true);
+    }
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
     scene.resolve();

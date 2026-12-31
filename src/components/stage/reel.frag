@@ -1,3 +1,4 @@
+uniform float glassExit;
 uniform sampler2D film;
 uniform sampler2D room;
 uniform vec2 pixel;
@@ -56,6 +57,10 @@ void main() {
     float shade=ridge((screen.y-.78)*7.)*(1.-smoothstep(.32,.52,abs(screen.x-.5)));
     c*=1.-.68*read*shade;
     c*=1.-mix(.47,.72,smoothstep(.06,.26,gallery))*smoothstep(.34,.51,abs(screen.y-.5));
+    if(opening<.74){
+      float dawn=smoothstep(.04,.74,opening);
+      c=mix(folds(screen-vec2(.5,.47)),c,dawn);
+    }
     result=vec4(c,cover);
     return;
   }
@@ -64,11 +69,29 @@ void main() {
   vec2 distanceToEdge=min(sheet,1.-sheet)/grad;
   float d=min(distanceToEdge.x,distanceToEdge.y);
   vec2 n=sign(sheet-.5)*vec2(1.-step(distanceToEdge.y,distanceToEdge.x),step(distanceToEdge.y,distanceToEdge.x));
-  if(d< -7.) discard;
   bool mainFace=depth<.2;
-  float glass=smoothstep(-.52,.56,d);
   float corner=max(distanceToEdge.x,distanceToEdge.y);
   float join=ridge(length(distanceToEdge)*.72);
+  vec4 lens=vec4(0.);
+  float filmLight=smoothstep(.13,.53,opening);
+  if(opening<.68){
+    // One continuous silhouette from a true circle through a rounded window
+    // to the final square-cut pane. Compute the radius in screen pixels.
+    float roundness=1.-smoothstep(.065,.55+depth*.13,opening);
+    float radius=roundness*.5/max(grad.x,grad.y);
+    vec2 q=max(vec2(radius)-distanceToEdge,vec2(0.));
+    if(length(q)>.001){
+      d=radius-length(q);
+      n=sign(sheet-.5)*normalize(q);
+    }
+    join*=1.-roundness;
+    if(mainFace && opening<.53){
+      lens=clearGlass(2.*sheet-1.,d,2.*max(grad.x,grad.y));
+      if(opening<=.13){result=lens;return;}
+    }
+  }
+  if(d< -7.)discard;
+  float glass=smoothstep(-.52,.56,d);
   float hot=pow(.5+.5*sin(time*.57+dot(p,vec2(8.1,-6.7))+.55*plate+3.7*drift.x),3.);
   float touch=exp(-16.*dot(p-drift*vec2(aspect,1.),p-drift*vec2(aspect,1.)));
   // The optical path grows steeply at a ground edge. A pinched corner
@@ -133,8 +156,9 @@ void main() {
   c+=vec3(.88,.93,1.)*join;
   c+=noise*(.016+.15*matte);
   float transmit=mix(mainFace ? .922 : mix(.725,.89,exposure),.978,focus);
-  float alpha=develop()*(1.-smoothstep(.39,.93,assembly()));
+  float emerge=mainFace ? 1. : smoothstep(.01,.42,develop());
+  float alpha=(1.-smoothstep(.16,.97,glassExit))*emerge*(1.-smoothstep(.39,.93,assembly()));
   float density=glass*mix(transmit,1.,wall)*(1.-foot*blades*.86);
   vec3 halo=pearl*(.076*wall*caustic+.55*join);
-  result=vec4((c*density+halo*(1.-glass))*alpha,density*alpha);
+  result=mix(lens,vec4((c*density+halo*(1.-glass))*alpha,density*alpha),filmLight);
 }

@@ -26,6 +26,7 @@ import meadow from "./meadow.vert?raw";
 import botany from "./pollen.glsl?raw";
 import pollen from "./pollen.frag?raw";
 
+import { openingDiameter, openingSurface } from "./loadingFlow";
 import { landscape, portrait, type Sheet } from "./panes";
 
 const lakeURL=new URL("../../media/alien-lake.png",import.meta.url).href;
@@ -59,7 +60,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
   let currentRipple=0;
   const optics=pose+"\n"+lens;
   const mark=createSculpture(gpu,scene,room,grain,optics,pose);
-  const glass = gpu.program(vertex,fragment,filmMap+"\n"+optics);
+  const glass = gpu.program(vertex,openingSurface+fragment,filmMap+"\n"+optics);
   const grains = gpu.program(passage,glow,space+"\n"+filmMap+"\n"+optics);
   // Compare two decoded frames on the GPU, using a single video decoder.
   const filmSamples=[gpu.texture(),gpu.texture()];
@@ -99,6 +100,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
     const setup = (p: Shader) => {
       configure(p);
       p.set("opening",opening);
+      if(opening<1 && (p===glass || p===grains))p.set("initialSpan",openingDiameter(aspect,1));
       p.set("gallery",p===glass || p===grains ? assembly : gallery);
       p.set("crossing",gallery);
       p.set("loadFraction",progress);
@@ -155,6 +157,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
       }
       const drawGlass = (w:number,h:number,background:boolean) => {
         setup(glass);
+        glass.set("glassExit",frame.glassExit ?? 0);
         glass.sample("film",0,image);
         glass.sample("room",1,room.color);
         glass.pair("pixel",1/pixelWidth,imageRatio/pixelWidth);
@@ -165,7 +168,10 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
           gl.drawArrays(gl.TRIANGLES,0,6);
         };
         if(background) expose(backdrop,-1);
-        if(opening>.025 && assembly<.135) plates.forEach(expose);
+        if(assembly<.135) {
+          if(opening>.16) plates.forEach(expose);
+          else expose(plates[plates.length-1],plates.length-1);
+        }
       };
       const lake=gallery<.37 ? textures.image(lakeURL,true).texture : grain;
       setup(atmosphere);
@@ -282,6 +288,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
       if(gallery<.224 && opening>.015)drawValley(true);
     }
     if(assembly>=.355 && gallery<=.6) { gl.disable(gl.BLEND); return; }
+    if(opening<.1){gl.disable(gl.BLEND);return;}
     gl.blendFunc(gl.ONE,gl.ONE);
     const count=bindPaths();
     setup(grains);

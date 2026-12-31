@@ -37,7 +37,11 @@ export function createTextures(surface: Surface, wake: () => void) {
     }).catch(() => { /* The small print or neutral backing remains visible. */ });
     return entry;
   }
-  function artwork(piece: Exhibit, video?: HTMLVideoElement) {
+  function artwork(piece: Exhibit, video?: HTMLVideoElement, distant=false) {
+    if(distant) {
+      const thumb=image(thumbnailFor(piece));
+      if(thumb.ready || !cache.has(plateFor(piece))) return thumb;
+    }
     const still = image(plateFor(piece), true);
     if (video && video.readyState >= 2 && video.videoWidth && video.dataset.slug === piece.slug) {
       if (source !== video || video.currentTime !== frame) {
@@ -52,9 +56,9 @@ export function createTextures(surface: Surface, wake: () => void) {
   }
   function prune() {
     now++;
-    if (cache.size <= 6) return;
+    if (cache.size <= 18) return;
     for (const [url, entry] of cache) {
-      if (now - entry.touched > 2) {
+      if (now - entry.touched > 8) {
         cache.delete(url);
         gl.deleteTexture(entry.texture);
       }

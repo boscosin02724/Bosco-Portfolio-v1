@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900">
+  <defs>
+    <radialGradient id="light" cx="85%" cy="5%" r="105%">
+      <stop stop-color="#819277"/><stop offset=".55" stop-color="#163c41"/><stop offset="1" stop-color="#050b10"/>
+    </radialGradient>
+    <pattern id="dust" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="1.3" fill="#b7ffff" opacity=".38"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="900" fill="url(#light)"/>
+  <rect width="1200" height="900" fill="url(#dust)"/>
+  <g fill="none" stroke="#c1ffed" stroke-width="2" opacity=".58">
+    <path d="M-50 90 Q310 360 650 170 T1300 90 M-50 120 Q310 390 650 185 T1300 120"/>
+    <path d="M-50 720 Q400 510 750 725 T1300 680 M-50 740 Q400 520 750 760 T1300 710"/>
+  </g>
+</svg>

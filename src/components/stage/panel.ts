@@ -18,15 +18,25 @@ export function pose(camera: Camera, pointer: Pointer, offset: number, hover: nu
   const py = -pointer.y;
   const reachX = signed(2 * px / width);
   const reachY = signed(-2 * py * aspectOfPrint / width);
-  const angle = .565;
-  const spacing = wing * aspect * (1.245 - .5 * width * Math.sin(angle)) + .5 * width * Math.cos(angle);
-
-  const yaw = angle * signed(offset) + eyeX * .54 * (1 - side) - .265 * lift * reachX - .181 * sign * lean;
+  // Anchor the near, outer edge. The inner edge recedes behind the
+  // centre print, with each successive outer spine one slot farther out.
+  const angle = 1.29;
+  const stack = Math.max(d-1,0);
+  const slot = (.53-wing)/3;
+  const near = 1.12 + stack*.082;
+  const depth = near + .5*width*Math.sin(angle);
+  const spacing = (wing+(1+stack)*slot)*aspect*near - .5*width*Math.cos(angle);
+  // Match the speed of the outer rail at the end of the turn.
+  const tangent = aspect*(slot*1.12+(wing+slot)*.082);
+  const midpoint = .415*width;
+  const travel = spacing*u+(spacing-tangent)*u*u*(1-u)
+    +(midpoint-.5*spacing-.125*(spacing-tangent))*4*u*(1-u)*(1-u);
+  const yaw = -angle * sign * side + eyeX * .54 * (1 - side) - .265 * lift * reachX + .065 * sign * lean;
   const pitch = -.48*rise + eyeY * .34 * (1 - side) + .028 * arc * sign + (.189 * lift + .077 * lean) * reachY;
   const bank = .021 * pointer.direction * arc - .022 * lift * reachX * reachY;
-  const x = offset * spacing - .033 * aspect * lean * sign + .012 * width * lift * reachX;
+  const x = sign * travel - .009 * aspect * lean * sign + .012 * width * lift * reachX;
   const y = rise - .009 * side + .012 * arc + .009 * hover - .012 * width * lift * reachY;
-  const z = 1 + dolly + .48*Math.abs(rise) + .245 * side + .26 * arc + .30 * Math.max(d-1, 0) + pointer.arrival * .096 - .056 * lift - .046 * lean;
+  const z = 1 + dolly + .48*Math.abs(rise) + (depth-1) * side + .035 * arc + pointer.arrival * .096 - .056 * lift - .046 * lean;
   const [a, b] = [Math.cos(yaw), Math.sin(yaw)];
   const [c, s] = [Math.cos(pitch), Math.sin(pitch)];
   const [h, k] = [Math.cos(bank), Math.sin(bank)];
