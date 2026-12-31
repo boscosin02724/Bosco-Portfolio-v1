@@ -1,6 +1,6 @@
 import type { Shader, Surface } from "./gpu";
 import type { Frame } from "./renderer";
-import { edgesOf, landscapeCuts, portraitCuts, outline, type Facet } from "./facets";
+import { edgesOf, landscapeCuts, portraitCuts, segments, type Facet } from "./facets";
 import word from "./boscosin.svg?raw";
 import quad from "./screen.vert?raw";
 import signatureFragment from "./signature.frag?raw";
@@ -20,8 +20,8 @@ const cuts=(tiles:Facet[])=>tiles.map(tile=>({
   outer:edgesOf(tile,tiles)
 }));
 const wide=cuts(landscapeCuts), narrow=cuts(portraitCuts);
-const profile=outline.map(([x,y])=>"vec2("+(x/480-.5).toFixed(8)+","+(y/480-.5).toFixed(8)+")");
-const boundary=`const vec2 contour[${profile.length}]=vec2[](${profile.join(",")});\n`;
+const profile=segments.map(edge=>"vec4("+edge.flat().map(n=>(n/480-.5).toFixed(8)).join(",")+")");
+const boundary=`const vec4 contour[${profile.length}]=vec4[](${profile.join(",")});\n`;
 
 // Rasterise the original eight outlines once with a little optical bloom.
 // Keep this in the room texture so the actual letters can be refracted.

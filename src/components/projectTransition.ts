@@ -1,9 +1,9 @@
 // Travel through the actual projected title, keeping the gallery's perspective,
 // video frame and lighting until the smaller inner print comes into focus.
 export function projectTransition(root: HTMLElement, layer: HTMLElement,
-  origin: HTMLElement | undefined, closing: boolean, duration: number) {
+  origin: HTMLElement | undefined, closing: boolean, duration: number, index?:ReturnType<typeof holdIndex>) {
   const rail=root.querySelector<HTMLElement>("#work")!;
-  const card=origin?.getBoundingClientRect();
+  const card=index?.box ?? origin?.getBoundingClientRect();
   const x=card?.width ? card.left+card.width/2 : innerWidth/2;
   const y=card?.height ? card.top+card.height/2 : innerHeight*.45;
   const animations:Animation[]=[];
@@ -14,13 +14,23 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
   }
   root.classList.add("in-flight");
   layer.classList.add("morphing");
-  const scene=rail.querySelector(rail.hasAttribute("data-webgl")?".scene":".exhibit-stage");
+  const scene=index ? null : rail.querySelector(rail.hasAttribute("data-webgl")?".scene":".exhibit-stage");
   const print=layer.querySelector(".case-hero");
   const hero=print?.querySelector(":scope > :is(img,video)");
   const thumb=origin?.querySelector("video");
   if(closing && thumb && hero instanceof HTMLVideoElement && thumb.src===hero.src && thumb.readyState)
     thumb.currentTime=hero.currentTime;
   const ease="cubic-bezier(.17,.76,.2,1)";
+  if(index){
+    const {tile,box,still}=index;
+    const scale=Math.max(innerWidth/box.width,innerHeight/box.height)*1.06;
+    animate(tile,[
+      {transform:"none",easing:"cubic-bezier(.55,.02,.21,1)"},
+      {transform:"translate("+(innerWidth/2-x)+"px,"+(innerHeight/2-y)+"px) scale("+scale+")",offset:.56},
+      {transform:"translate("+(innerWidth/2-x)+"px,"+(innerHeight/2-y)+"px) scale("+scale*1.08+")"}
+    ]);
+    animate(still.querySelector(".panel-inner")!,[{opacity:1},{opacity:0,offset:.34},{opacity:0}]);
+  }
   const flight=animate(layer,[{opacity:0,offset:0},{opacity:0,offset:.29},{opacity:1,offset:.59},{opacity:1}]);
   // Expand a soft opening through the centre before the bright type reaches
   // the frame edges. The last fully opaque stop covers even wide displays.
@@ -130,11 +140,38 @@ export function projectTransition(root: HTMLElement, layer: HTMLElement,
     finished:flight.finished.catch(()=>{}),
     reverse:()=>animations.forEach(a=>a.reverse()),
     dispose:()=>{
-      cancelAnimationFrame(raf);dust.remove();
+      cancelAnimationFrame(raf);dust.remove();index?.still.remove();
       stage?.dispatchEvent(new CustomEvent("project-dolly",{detail:0}));
       animations.forEach(a=>a.cancel());
       layer.classList.remove("morphing");
       root.classList.remove("in-flight");
     }
   };
+}
+
+// Keep the index in place while React loads the detail route. The native
+// modal has to leave the top layer before the detail can appear over it.
+export function holdIndex(root:HTMLElement, source?:HTMLElement){
+  const modal=source?.closest<HTMLDialogElement>(".panel-projects");
+  const image=source?.querySelector<HTMLImageElement>(".index-glass img");
+  if(!modal || !image) return;
+  const box=image.getBoundingClientRect();
+  const still=document.createElement("div");
+  still.className="studio-dialog panel-projects index-still";
+  still.inert=true;
+  for(const child of modal.children) still.append(child.cloneNode(true));
+  const original=modal.querySelectorAll("canvas");
+  still.querySelectorAll("canvas").forEach((canvas,i)=>{
+    if(original[i].width) canvas.getContext("2d")?.drawImage(original[i],0,0);
+    canvas.style.transform=getComputedStyle(original[i]).transform;
+    canvas.style.opacity=getComputedStyle(original[i]).opacity;
+  });
+  const tile=image.cloneNode() as HTMLImageElement;
+  tile.loading="eager";
+  tile.className="lifted-print";
+  Object.assign(tile.style,{left:box.left+"px",top:box.top+"px",width:box.width+"px",height:box.height+"px"});
+  still.append(tile);
+  root.append(still);
+  still.scrollTop=modal.scrollTop;
+  return {still,tile,box};
 }

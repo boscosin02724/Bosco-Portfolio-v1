@@ -277,7 +277,8 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);
       gl.viewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
       drawGlass(gl.drawingBufferWidth,gl.drawingBufferHeight,true);
-      mark.draw(assembly,setupMark,(p,i)=>sheet(p,plates[i],i));
+      // In portrait the two diagonal strokes emerge from the same central pane.
+      mark.draw(assembly,setupMark,(p,i)=>sheet(p,plates[i] ?? portrait[8],i));
       if(gallery<.224 && opening>.015)drawValley(true);
     }
     if(assembly>=.355 && gallery<=.6) { gl.disable(gl.BLEND); return; }

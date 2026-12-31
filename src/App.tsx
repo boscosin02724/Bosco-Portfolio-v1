@@ -1,5 +1,5 @@
 import { CaseLight, caseHue } from "./components/CaseLight";
-import { projectTransition } from "./components/projectTransition";
+import { holdIndex, projectTransition } from "./components/projectTransition";
 import { AboutPage } from "./components/AboutPage";
 import { flushSync } from "react-dom";
 import { work, cover, posterFor, filmFor, rowFor } from "./components/catalog";
@@ -120,6 +120,7 @@ function PortfolioApp() {
     let serial = 0;
     let origin: HTMLElement | undefined;
     let flight: ReturnType<typeof projectTransition> | undefined;
+    let held:ReturnType<typeof holdIndex>;
     let flyingPath = "";
     let slide: Animation[] = [];
     const finishFlight = async (id:number, next:string, page:HTMLElement) => {
@@ -159,6 +160,8 @@ function PortfolioApp() {
         return;
       }
       const id = ++serial;
+      held?.still.remove();
+      held=!pop && next && !current ? holdIndex(root,(event as CustomEvent).detail.source) : undefined;
       const requested=current;
       const previous=presented;
       current=next;
@@ -202,7 +205,8 @@ function PortfolioApp() {
         flyingPath=path;
         root.classList.add("in-flight");
         if(!closing){presented=next;flushSync(()=>setActive(next))}
-        flight=projectTransition(root,page,origin,closing,duration);
+        flight=projectTransition(root,page,origin,closing,duration,held);
+        held=undefined;
         await finishFlight(id,next,page);
       };
       if (old) {
@@ -296,6 +300,7 @@ function PortfolioApp() {
       serial++;
       history.scrollRestoration=restoration;
       delete rail.dataset.frozen;
+      held?.still.remove();
       flight?.dispose();
       slide.forEach(a=>a.cancel());
       window.removeEventListener("portfolio:select",select);

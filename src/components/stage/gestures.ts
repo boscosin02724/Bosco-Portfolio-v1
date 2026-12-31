@@ -1,7 +1,7 @@
 import type { mountStage } from "./motion";
 
 type Stage = ReturnType<typeof mountStage>;
-type Drag = { id: number; x: number; y: number; previous: number; last: number; speed: number; vertical?: boolean };
+type Drag = { id: number; x: number; y: number; previous: number; last: number; speed: number; picker:boolean; vertical?: boolean };
 type Controls = {
   row: () => number;
   neighbour: (by: number) => Parameters<Stage["scrub"]>[0];
@@ -11,6 +11,7 @@ type Controls = {
 };
 
 export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls) {
+  const picker=root.querySelector<HTMLElement>(".category-tools");
   let drag: Drag | null = null;
   let ignoreClick = false;
   let dx = 0, dy = 0, moved = false, lastWheel = 0;
@@ -60,9 +61,9 @@ export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls
   const down = (event: PointerEvent) => {
     ignoreClick = false;
     if (!event.isPrimary || event.button !== 0 || locked() ||
-      (event.target as Element).closest("button:not(.wing,.open-reel),nav,.view-piece,.exhibit-caption,.clearing-page a")) return;
+      (event.target as Element).closest("button:not(.wing,.open-reel,.category-row),nav,.view-piece,.exhibit-caption,.clearing-page a")) return;
     if (event.pointerType === "touch" && controls.row()) stage.point(event.clientX, event.clientY, cardAt(event.target as Element));
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, previous: 0, last: event.timeStamp, speed: 0 };
+    drag = { picker:!!(event.target as Element).closest(".category-tools"), id: event.pointerId, x: event.clientX, y: event.clientY, previous: 0, last: event.timeStamp, speed: 0 };
   };
   const extent = (vertical: boolean) => vertical ? Math.min(380,root.clientHeight*.49) : root.clientWidth*.56;
   const point = (event: PointerEvent) => {
@@ -72,16 +73,20 @@ export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls
     const x = drag.x-event.clientX, y = drag.y-event.clientY;
     if (drag.vertical === undefined) {
       if (Math.hypot(x,y)<6) return;
-      drag.vertical = Math.abs(y)>Math.abs(x);
+      drag.vertical = drag.picker || Math.abs(y)>Math.abs(x);
       root.setPointerCapture(event.pointerId);
       root.dataset.dragging = "";
     }
-    const delta = (drag.vertical ? y : x)/extent(drag.vertical);
+    const delta = (drag.vertical ? y : x)/(drag.picker ? 48 : extent(drag.vertical));
+    if(drag.vertical && controls.row()>0){
+      const offset=controls.neighbour(Math.sign(delta)) ? Math.max(-1,Math.min(1,delta)) : 0;
+      picker?.style.setProperty("--wheel-offset",String(offset));
+    }
     const dt = Math.max(6,event.timeStamp-drag.last);
     drag.speed = .37*drag.speed + .63*(delta-drag.previous)*1000/dt;
     drag.last = event.timeStamp;
     drag.previous = delta;
-    if (drag.vertical) stage.scrub(controls.neighbour(Math.sign(delta)),Math.abs(delta));
+    if (drag.vertical) stage.scrub(controls.neighbour(Math.sign(delta)),Math.min(1,Math.abs(delta)));
     else if (controls.row()) stage.drag(delta);
   };
   const release = (event: PointerEvent) => {
@@ -97,6 +102,7 @@ export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls
     }
     if (event.pointerType === "touch") stage.leave();
     drag=null;
+    picker?.style.removeProperty("--wheel-offset");
     delete root.dataset.dragging;
   };
   const click = (event: MouseEvent) => {
@@ -119,6 +125,7 @@ export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls
   return () => {
     controller.abort();
     if (drag) { stage.release(0); stage.scrub(undefined,0); }
+    picker?.style.removeProperty("--wheel-offset");
     delete root.dataset.dragging;
     stage.leave();
   };

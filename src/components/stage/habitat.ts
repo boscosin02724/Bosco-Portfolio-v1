@@ -1,5 +1,5 @@
 import type { Shader, Surface } from "./gpu";
-import { outline } from "./facets";
+import { profiles, segments } from "./facets";
 import flora from "./flora.vert?raw";
 import spores from "./flora.frag?raw";
 import lattice from "./lattice.vert?raw";
@@ -16,8 +16,11 @@ function seeds() {
     return seed/4294967296;
   }
   const path=new Path2D();
-  outline.forEach(([x,y])=>path.lineTo(x,y));
-  path.closePath();
+  for(const loop of profiles){
+    path.moveTo(...loop[0]);
+    for(const point of loop.slice(1)) path.lineTo(...point);
+    path.closePath();
+  }
   const context=document.createElement("canvas").getContext("2d")!;
   const data:number[]=[], cells:number[]=[];
   for(let i=0;i<1510;){
@@ -27,8 +30,7 @@ function seeds() {
     data.push(x-.5,y-.5,sign,0,0,sign);
     i++;
   }
-  for(let i=0;i<outline.length;i++){
-    const [x,y]=outline[i], [u,v]=outline[(i+1)%outline.length];
+  for(const [[x,y],[u,v]] of segments){
     const length=Math.hypot(u-x,v-y);
     for(let j=0;j<.44*length;j++){
       const f=random();
@@ -45,8 +47,7 @@ function seeds() {
   // The same line can cut two disjoint intervals of the monogram.
   for(let rib=-.63;rib<-.045;rib+=.0051){
     const ends:number[]=[];
-    outline.forEach(([ax,ay],i)=>{
-      const [bx,by]=outline[(i+1)%outline.length];
+    segments.forEach(([[ax,ay],[bx,by]])=>{
       const from=(ax+.373*ay)/480-.6865, to=(bx+.373*by)/480-.6865;
       if((from>rib)===(to>rib)) return;
       ends.push((ay+(by-ay)*(rib-from)/(to-from))/480-.5);

@@ -55,8 +55,8 @@ vec3 splitRay(vec2 q,vec2 dispersion) {
   return vec3(texture(world,q+dispersion).r,texture(world,q).g,texture(world,q-dispersion).b);
 }
 
-// Intersect an internal ray with the actual extrusion, including its two
-// diagonal notches. A ray escaping through a polished side sees a different
+// Intersect an internal ray with the four separate extrusions.
+// A ray escaping through a polished side sees a different
 // part of the room from a parallel ray crossing the front and back faces.
 vec3 glassInterior(vec3 source,vec3 incident,vec2 uv,vec2 metric,vec3 original) {
   vec3 inside=incident;
@@ -69,7 +69,7 @@ vec3 glassInterior(vec3 source,vec3 incident,vec2 uv,vec2 metric,vec3 original) 
   vec3 endNormal=vec3(0.,0.,sign(inside.z));
   float edge2=1.;
   for(int i=0;i<contour.length();i++){
-    vec2 a=contour[i], e=contour[(i+1)%contour.length()]-a;
+    vec2 a=contour[i].xy, e=contour[i].zw-a;
     vec2 normal=vec2(e.y,-e.x);
     float div=dot(normal,inside.xy);
     vec2 b=a-source.xy;

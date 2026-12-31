@@ -1,3 +1,4 @@
+import { CaseLight, caseHue } from "./CaseLight";
 import { ArrowUpRight } from "lucide-react";
 import { motion, useReducedMotion } from "framer-motion";
 import { CaseNav } from "./CaseNav";
@@ -42,7 +43,8 @@ function Reveal({text,delay}:{text:string;delay:number}){
 }
 
 export function AboutPage(){
- return <div className="info-about"><CaseNav/>
+ return <div className="info-about" style={{"--hue":caseHue("/about")} as React.CSSProperties}>
+   <CaseLight path="/about"/><CaseNav/>
  <main>
  <section id="introduction" className="info-intro">
  <div><p className="info-label">About Bosco Sin</p><h1><Reveal delay={.12} text="I design brand experiences through AI, motion and spatial storytelling."/></h1><p className="info-statement"><Reveal delay={.28} text={`${profile.bio} My practice connects visual identity, moving image and physical space, from exhibition concepts to campaign visuals and social content.`}/></p></div>

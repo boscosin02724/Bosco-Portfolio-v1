@@ -1,9 +1,9 @@
-import { ArrowUpRight, X, LayoutDashboard, Grid2x2, List } from "lucide-react";
+import { ArrowLeft, X, LayoutDashboard, Grid2x2, List } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { collection, groups, rows, posterFor, linkTo, number } from "./catalog";
+import { groups, rows, posterFor, linkTo } from "./catalog";
 import { openProject } from "./openProject";
-import { ParticleField } from "./ParticleField";
+import { IndexAtmosphere } from "./IndexAtmosphere";
 
 const views = { Masonry:LayoutDashboard, Grid:Grid2x2, List };
 type View=keyof typeof views;
@@ -36,11 +36,13 @@ export function GalleryPanel({ panel, initial, close, pick }: PanelProps) {
       data-lenis-prevent aria-label={panel === "projects" ? "Project index" : "Showreel"}
       onCancel={e => { e.preventDefault(); close(); }}
       onClick={e => { if (e.target === e.currentTarget) close(); }}>
-      {panel==="projects" && <div className="index-sky"><ParticleField/></div>}
+      {panel==="projects" && <IndexAtmosphere/>}
       <div className="panel-inner">
         <header>
           <h2>{panel === "projects" ? <>Works<sup>[ {String(items.length).padStart(2,"0")} ]</sup></> : "Showreel"}</h2>
-          <button className="panel-close" onClick={close}>Close <X size={19}/></button>
+          <button className="panel-close" onClick={close}>
+            {panel === "projects" ? <><ArrowLeft size={18} strokeWidth={1.5}/>Back</> : <>Close <X size={19}/></>}
+          </button>
         </header>
         {panel === "projects" ? <>
           <div className="index-controls">
@@ -60,7 +62,7 @@ export function GalleryPanel({ panel, initial, close, pick }: PanelProps) {
             </div>
           </div>
           <div key={view+filter} className="collection-grid" data-view={view}>
-            {items.map(p => <a key={p.slug} href={linkTo(p)} onClick={e => {
+            {items.map(p => <a key={p.slug} href={linkTo(p)} aria-label={p.title+", "+p.subtitle} onClick={e => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
               close();
               if (!p.external) {
@@ -68,12 +70,8 @@ export function GalleryPanel({ panel, initial, close, pick }: PanelProps) {
                 openProject(e);
               }
             }}>
-              <div className="index-glass" onPointerMove={event=>{
-                const box=event.currentTarget.getBoundingClientRect();
-                event.currentTarget.style.setProperty("--shine",100*(event.clientX-box.left)/box.width+"%");
-              }}><img src={posterFor(p)} loading="lazy" alt=""/></div>
-              <span><small>{number(collection.indexOf(p))}</small>{p.title}<ArrowUpRight size={18}/></span>
-              <p>{p.subtitle}</p>
+              <div className="index-glass"><img src={posterFor(p)} loading="lazy" decoding="async" alt=""/></div>
+              <span>{p.title}<i aria-hidden="true">•</i><small>{p.subtitle}</small></span>
             </a>)}
           </div>
         </> : <>

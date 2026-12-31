@@ -1,5 +1,5 @@
 import { Opening } from "./Opening";
-import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, Pause, Play } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, ChevronUp, ChevronDown, Pause, Play } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { CaseNav } from "./CaseNav";
@@ -234,11 +234,23 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
         </a>
       </div>
       <div className="category-tools" role="group" aria-label="Project categories">
-        <button onClick={()=>changeSection(-1)} aria-label={displaySection===1?"Back to introduction":"Previous category"}><ArrowUp/></button>
-        <button className="category-name" onClick={()=>{setIndexGroup(displaySection);setPanel("projects");}} aria-label={"Browse "+groups[displaySection]}>
-          <small>{number(displaySection-1)}</small>{groups[displaySection]}
-        </button>
-        {displaySection!==lastSection && <button onClick={()=>changeSection(1)} aria-label="Next category"><ArrowDown/></button>}
+        {groups.map((group,i)=>{
+          const delta=i-displaySection;
+          const label=i===0 ? "Introduction" : group;
+          const visible=Math.abs(delta)<=1;
+          return <button key={i} className="category-row" aria-current={!delta ? "true" : undefined}
+            aria-hidden={!visible} tabIndex={visible ? 0 : -1}
+            aria-label={!delta ? "Browse "+label : (delta<0 ? "Up to " : "Down to ")+label}
+            style={{"--row":delta} as React.CSSProperties}
+            onClick={()=>{
+              if(delta) select(i);
+              else {setIndexGroup(displaySection);setPanel("projects")}
+            }}>
+            {delta<0 && <ChevronUp/>}
+            {i>0 && <small>{number(i-1)}</small>}{label}
+            {delta>0 && <ChevronDown/>}
+          </button>;
+        })}
       </div>
       <a className="view-piece" href={href} onClick={open}>{piece.external ? "Visit photography" : "View project"}<ArrowUpRight/></a>
       <div className="playback-tools">

@@ -286,7 +286,6 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
           imprint.vec3("up",glass.up);
           imprint.set("hover",focus);
           imprint.set("reveal",reveal);
-          imprint.set("lines",label.lines);
           imprint.set("exposure",exposure*prominence*prominence*Math.min(1,Math.max(0,(.66-dolly)*6)));
           gl!.drawArraysInstanced(gl!.TRIANGLES,0,6,2);
           gl!.depthMask(true);
