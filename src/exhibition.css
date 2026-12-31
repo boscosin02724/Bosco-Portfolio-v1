@@ -94,32 +94,23 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
   .exhibition[data-webgl] .clearing-copy p {max-width:37em}
 }
 .opening-readout {
-  --loaded:0;position:absolute;z-index:12;inset:0;pointer-events:none;
-  display:grid;place-items:center;color:#f3f6f4;
-  background:radial-gradient(ellipse at center,#11191b,transparent 62%),#040606;
+  position:absolute;z-index:12;inset:0;pointer-events:none;overflow:hidden;
+  display:grid;place-items:center;color:#061921;
+}
+.opening-readout::before {
+  content:"";position:absolute;inset:0;opacity:var(--veil,1);
+  background:radial-gradient(ellipse at center,#081921,transparent 60%),#010305;
 }
 .opening-readout[aria-hidden=true] {opacity:0;visibility:hidden}
-.opening-readout {--dial:clamp(158px,29vmin,254px);overflow:hidden}
-.load-orbit {position:absolute;width:var(--dial);overflow:visible}
-.load-waves {opacity:.35}
-.load-etch {opacity:.55}
-.load-track {
-  stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--loaded));
-  filter:drop-shadow(0 0 4px #69dfff);
+.load-flow {position:absolute;inset:0;width:100%;height:100%}
+.load-disc {
+  position:relative;width:clamp(140px,27vmin,240px);aspect-ratio:1;
+  opacity:var(--disc-ink,1);transform:scale(var(--zoom,1));
 }
-.load-mark {position:absolute;width:calc(.27 * var(--dial));translate:0 -18%}
-.load-fill {transform:translateY(calc(480px * (1 - var(--loaded))))}
+.load-disc svg {width:100%;display:block;filter:drop-shadow(0 0 18px #68ebef38)}
 .load-percent {
-  position:absolute;top:calc(50% + .128 * var(--dial));
-  font:400 clamp(11px,1.6vmin,14px)/1 var(--mono);color:#d8f4f5;letter-spacing:-.03em;
-}
-@media(prefers-reduced-motion:no-preference){
-  .opening-readout[aria-hidden=false] .load-orbit {animation:dial-breathe 2.2s ease-in-out infinite}
-  .opening-readout[aria-hidden=false] .load-waves {animation:wave-breathe 3s ease-in-out infinite alternate}
-  .opening-readout[aria-hidden=false] .load-etch {animation:etch-breathe 2.2s ease-in-out infinite}
-  @keyframes dial-breathe {0%,100% {transform:scale(.96)} 50% {transform:scale(1.035)}}
-  @keyframes wave-breathe {from {transform:rotate(-9deg) scale(.96);opacity:.32} to {transform:rotate(13deg) scale(1.22);opacity:.62}}
-  @keyframes etch-breathe {0%,100% {opacity:.32;transform:rotate(-3deg) scale(.95)} 50% {opacity:.75;transform:rotate(4deg)}}
+  position:absolute;top:61%;width:100%;text-align:center;
+  font:500 clamp(12px,1.9vmin,17px)/1 var(--mono);letter-spacing:-.05em;
 }
 .exhibition[data-loading=true] .folio-nav:not(:focus-within) {opacity:0;pointer-events:none}
 /* Retain the stepped outline when WebGL 2 is unavailable. */

@@ -1,3 +1,4 @@
+import { loadingFlow } from "./loadingFlow";
 import type { Exhibit } from "../catalog";
 import { createRenderer, wrap, type Frame } from "./renderer";
 
@@ -55,6 +56,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     const v=value.toFixed(3);
     if (host.style.getPropertyValue(key)!==v) host.style.setProperty(key,v);
   };
+  let flow = loading ? loadingFlow(readout.querySelector("canvas")!) : undefined;
   let waiting = loading, elapsedLoading = 0, completion = 0, percentage = 0;
   const frame: Frame = {
     gallery:target, reveal:0, progress:loading?0:1, opening:loading?0:1,
@@ -71,6 +73,9 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   const finish = () => {
     if (!waiting || done) return;
     waiting = false;
+    flow = undefined;
+    const overlay=readout.querySelector("canvas")!;
+    overlay.width=overlay.height=1;
     onReady();
   };
   function advanceOpening(dt: number, ready: number) {
@@ -78,17 +83,27 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     elapsedLoading += dt;
     // Smooth discrete readiness steps. Never advance past an asset we
     // have not received. Slow or blocked media can still use the poster.
-    const next = Math.min(ready, frame.progress + dt*(.92-.46*frame.progress));
+    const next = elapsedLoading>4.6 ? 1 : Math.min(ready, frame.progress + dt*(.92-.46*frame.progress));
     frame.progress = Math.max(frame.progress,next);
     const value = Math.floor(100*frame.progress+.0001);
     if (percentage!==value) {
       percentage=value;
-      readout.style.setProperty("--loaded",String(frame.progress));
       readout.querySelector("span")!.textContent=String(value).padStart(2,"0");
       readout.setAttribute("aria-valuenow",String(value));
     }
-    if (percentage===100) completion+=dt;
-    if (completion>=.19 || elapsedLoading>4.6) finish();
+    if (percentage===100) {
+      completion+=dt;
+      // Start the reel behind the disc so the two scenes overlap.
+      frame.opening=ramp(.12,1.38,completion);
+      const zoom=ramp(0,1.4,completion);
+      readout.style.setProperty("--zoom",String(1+zoom*.48+zoom**3*3.2));
+      readout.style.setProperty("--disc-ink",String(1-ramp(.34,1.16,completion)));
+      readout.style.setProperty("--veil",String(1-ramp(.23,1.3,completion)));
+    } else {
+      readout.style.setProperty("--zoom",String(1-.035*Math.sin(Math.PI*frame.progress)**2));
+    }
+    flow?.(elapsedLoading,Math.min(1,completion/1.48));
+    if (completion>=1.48) finish();
   }
   let video: HTMLVideoElement | undefined;
   const wake = () => {
