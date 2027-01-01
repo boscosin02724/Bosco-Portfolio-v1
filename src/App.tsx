@@ -5,7 +5,7 @@ import { flushSync } from "react-dom";
 import { work, cover, posterFor, filmFor, rowFor } from "./components/catalog";
 import { FilmPage } from "./components/FilmPage";
 import { Exhibition } from "./components/Exhibition";
-import { StudioFooter, ProjectStrip, DinnerPage, VividlyPage, PolyPage, TiffanyPage, SocialMediaPage } from "./components/StudioHome";
+import { StudioFooter, ProjectStrip, FacadePage, PrudentialPage, DinnerPage, VividlyPage, PolyPage, TiffanyPage, SocialMediaPage } from "./components/StudioHome";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { RefObject } from "react";
 import gsap from "gsap";
@@ -141,7 +141,7 @@ function PortfolioApp() {
         const focus = rail.dataset.intro === "true" ? rail.querySelector<HTMLElement>(".enter-projects") : origin;
         if (!document.querySelector("dialog[open]")) focus?.focus({preventScroll:true});
       }
-      else page.querySelector<HTMLElement>(".folio-nav > a")?.focus({preventScroll:true});
+      else page.focus({preventScroll:true});
     };
     const select = async (event: Event) => {
       const pop = event.type === "popstate";
@@ -294,7 +294,7 @@ function PortfolioApp() {
           slide.forEach(a=>a.cancel());
           slide=[];
           setLayers([next]);
-          if(!root.querySelector(".project-strip")?.contains(document.activeElement))page.querySelector<HTMLElement>(".folio-nav > a")?.focus({preventScroll:true});
+          if(!root.querySelector(".project-strip")?.contains(document.activeElement))page.focus({preventScroll:true});
         }else await morph(page,false);
       } else if(old) {
         old.style.top="0px";
@@ -328,7 +328,7 @@ function PortfolioApp() {
   }, []);
   return <div ref={stage} className="portfolio-stage" data-expanded={Boolean(active)}>
     <div inert={Boolean(active)} className="gallery-layer"><Exhibition expanded={Boolean(active)} /></div>
-    {paths.map(path => <div className="detail-layer" style={{"--hue":caseHue(path)} as React.CSSProperties} hidden={!layers.includes(path)} key={path}>{layers.includes(path) && <div className="detail-content" style={{display:"contents"}}><CaseLight path={path}/><PageContent pathname={path}/></div>}</div>)}
+    {paths.map(path => <div className="detail-layer" tabIndex={-1} style={{"--hue":caseHue(path)} as React.CSSProperties} hidden={!layers.includes(path)} key={path}>{layers.includes(path) && <div className="detail-content" style={{display:"contents"}}><CaseLight path={path}/><PageContent pathname={path}/></div>}</div>)}
     {active && <ProjectStrip pathname={active}/>}
   </div>;
 }
@@ -344,6 +344,8 @@ function PageContent({ pathname }: { pathname: string }) {
 
   const film = filmFor(pathname.slice("/projects/".length));
   if (film) return <><FilmPage film={film}/><StudioFooter/></>;
+  if (pathname === "/projects/naked-eye-3d-display-design") return <FacadePage/>;
+  if (pathname === "/projects/prudential-wealth-hnw-launch-event") return <PrudentialPage/>;
   if (pathname === "/projects/buccellati-hj-vip-dinner") return <DinnerPage/>;
   if (pathname === "/projects/vividly-hong-kong") return <VividlyPage/>;
   if (pathname === "/projects/social-media-post-design") return <SocialMediaPage/>;

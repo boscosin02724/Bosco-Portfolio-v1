@@ -1,5 +1,7 @@
 uniform float glassExit;
 uniform float zoom;
+uniform float fusion;
+uniform vec2 playerSize;
 out vec2 tex;
 out vec2 sheet;
 const vec2 corner[6]=vec2[6](vec2(0,0), vec2(0,1), vec2(1,0), vec2(1,0), vec2(0,1), vec2(1,1));
@@ -9,6 +11,18 @@ void main() {
   vec3 p=lensPoint(sheet);
   vec2 middle=windowRect.xy+.5*windowRect.zw;
   if(backing<.5){
+    if(fusion>0.){
+      // Follow the live projected corners. Compress each satellite into
+      // the central pane before the unified surface fills the player.
+      float delay=.105*depth;
+      float fold=smoothstep(delay,.6+delay,fusion);
+      float open=smoothstep(.39,.91,fusion);
+      vec2 span=mix(vec2(min(.46,.55/aspect),min(.31,.31*aspect)),playerSize,open);
+      vec2 centre=vec2(0.,-.063*(1.-open));
+      vec2 from=p.xy/p.z;
+      vec2 arc=vec2(.5-middle.y,middle.x-.5)*(.27*depth*sin(3.14159*fold));
+      p.xy=p.z*(mix(from,centre+(sheet-.5)*span,fold)+arc);
+    }
     vec2 radial=middle-vec2(.5,.52);
     vec2 path=length(radial)<.09 ? vec2(0.,1.) : normalize(radial);
     float fly=glassExit*(.9+.24*depth);

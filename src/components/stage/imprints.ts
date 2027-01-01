@@ -3,6 +3,7 @@ import type { Surface } from "./gpu";
 
 type Lockup = { file: string; width: number; name?: string; matte?: "paper" | "ink" };
 export const brands: Record<string, Lockup> = {
+  "prudential-wealth-hnw-launch-event": {file:"prudential.png",width:695},
   "bosideng-50th-anniversary-exhibition": {file:"bosideng.png",width:355},
   "poly-mgm-museum-luminous-brilliance": {file:"poly-museum.png",width:442},
   "tiffany-macau-2027": {file:"tiffany.svg",width:636,name:"Macau 2027 Exhibition"},

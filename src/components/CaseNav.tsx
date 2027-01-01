@@ -1,8 +1,10 @@
+import { navigateToPortfolio, openProject } from "./openProject";
 import { ArrowUpRight, ChevronUp, ChevronDown } from "lucide-react";
 import {useState,useLayoutEffect,useRef} from "react";
-import { groups as sections } from "./catalog";
+import { collection, linkTo, groups as sections } from "./catalog";
 export const groups=sections.map(name=>name.toLowerCase());
-export function CaseNav({filter=0,choose}:{filter?:number;choose?:(i:number)=>void}){
+export function CaseNav({filter=0,choose,onHome,quick=!choose && location.pathname.startsWith("/projects/")}:{quick?:boolean;filter?:number;choose?:(i:number)=>void;onHome?:()=>void}){
+ const showAll=()=>{set("");if(choose)choose(0);else navigateToPortfolio("/#index")};
  const [panel,set]=useState("");
  const nav=useRef<HTMLElement>(null);
  useLayoutEffect(()=>{
@@ -51,8 +53,27 @@ export function CaseNav({filter=0,choose}:{filter?:number;choose?:(i:number)=>vo
    item?.animate([{opacity:.4,translate:"0 3px"},{opacity:1,translate:"0 0"}],
      {duration:340,easing:"cubic-bezier(.16,1,.3,1)"});
  }} onKeyDown={e=>{if(e.key==="Escape")set("")}} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))set("")}}>
- <a href="/">home</a>
- {choose ? <div><button onClick={()=>choose(0)}>[ + ]　all projects</button></div> : <div><button aria-expanded={panel==="categories"} onClick={()=>set(panel==="categories"?"":"categories")}>[ {panel==="categories"?<ChevronUp className="folio-icon" aria-hidden="true" />:<ChevronDown className="folio-icon" aria-hidden="true" />} ]　{groups[filter]}</button>
+ <a href="/" onClick={e=>{
+   if(!onHome || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)return;
+   e.preventDefault();
+   onHome();
+ }}>home</a>
+ {choose || quick ? <div className="quick-projects"
+   onPointerEnter={e=>{if(quick && e.pointerType==="mouse")set("quick")}}
+   onPointerLeave={e=>{if(panel==="quick" && !e.currentTarget.contains(document.activeElement))set("")}}>
+   <button aria-expanded={quick ? panel==="quick" : undefined}
+     onKeyDown={e=>{if(quick && e.key==="ArrowDown"){e.preventDefault();set("quick");const wrap=e.currentTarget.parentElement;requestAnimationFrame(()=>wrap?.querySelector("a")?.focus())}}}
+     onClick={showAll}>[ + ]　all projects</button>
+   {quick && panel==="quick" && <div className="project-drop" onClick={()=>set("")}>
+     <div className="folio-options project-options" data-lenis-prevent>
+       {collection.map(item=><a key={item.slug} href={linkTo(item)} title={item.name}
+         onClick={item.external ? undefined : openProject}>
+         <span>{item.title}</span><ArrowUpRight size={13}/>
+       </a>)}
+       <button onClick={showAll}>View all <ArrowUpRight size={15}/></button>
+     </div>
+   </div>}
+ </div> : <div><button aria-expanded={panel==="categories"} onClick={()=>set(panel==="categories"?"":"categories")}>[ {panel==="categories"?<ChevronUp className="folio-icon" aria-hidden="true" />:<ChevronDown className="folio-icon" aria-hidden="true" />} ]　{groups[filter]}</button>
  {panel==="categories"&&<div className="folio-options">{groups.map((g,i)=><a key={g} href={"/?category="+i+"#work"} onClick={()=>set("")}>{g}</a>)}</div>}</div>}
  <div className="folio-links"><a href="/#work">projects,</a> <a href="/about">about,</a> <button onClick={()=>set(panel==="contact"?"":"contact")}>contact,</button> <a href="/BOSCOSIN_CV_26JUL.pdf">résumé <ArrowUpRight className="folio-icon" aria-hidden="true" /></a></div>
  <div><button aria-expanded={panel==="menu"} onClick={()=>set(panel==="menu"?"":"menu")}>{panel==="menu"?"close":"menu"}</button>

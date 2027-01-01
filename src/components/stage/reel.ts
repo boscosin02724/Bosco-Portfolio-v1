@@ -32,6 +32,8 @@ import { landscape, portrait, type Sheet } from "./panes";
 
 const lakeURL=new URL("../../media/alien-lake.png",import.meta.url).href;
 
+const flowerURL=new URL("../../media/intro-flowers.png",import.meta.url).href;
+
 type Route = { from: number; to: number; blend: number };
 
 export function createReel(gpu: Surface, textures: ReturnType<typeof createTextures>,
@@ -55,6 +57,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
   const dust = gpu.program(botany+"\n"+volume,pollen,filmMap);
   const grasses = gpu.program(botany+"\n"+meadow,pollen);
   const shootingStar=gpu.program(meteor,starlight,"uniform float ratio;");
+  const brushTrail=Array.from({length:10},()=>[0,0,-10,0]);
   const trail=Array.from({length:24},()=>[0,0,-10,0]);
   const mirror = gpu.target();
   const ripples=Array.from({length:7},()=>[0,0,-10,0]);
@@ -99,8 +102,8 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
     const driftY = frame.y + .093*Math.sin(time*.57);
     let imageRatio=16/9, image=grain;
     const entry=(frame.orbitEntry ?? 0)*Math.max(0,1-gallery/.018);
-    const advance=Math.min(1,entry/.7);
-    const dive=.077*advance*(1.5-.5*advance*advance);
+    const advance=entry;
+    const dive=.086*advance*(1.24-.24*advance);
     const setup = (p: Shader) => {
       configure(p);
       p.set("opening",p===silver ? Math.max(0,opening-1.68*entry) : opening);
@@ -165,6 +168,9 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
       }
       const drawGlass = (w:number,h:number,background:boolean) => {
         setup(glass);
+        const join=frame.reelJoin;
+        glass.set("fusion",join?.progress ?? 0);
+        glass.pair("playerSize",join?.width ?? 1,join?.height ?? 1);
         glass.set("glassExit",frame.glassExit ?? 0);
         glass.sample("film",0,image);
         glass.sample("room",1,room.color);
@@ -182,7 +188,22 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
         }
       };
       const lake=gallery<.37 ? textures.image(lakeURL,true).texture : grain;
+      const flowers=textures.image(flowerURL);
       setup(atmosphere);
+      if(gallery>.09 && gallery<.84){
+        if(time-brushTrail[0][2]>=.055){
+          const sample=brushTrail.pop()!;
+          sample[0]=frame.x+.5;
+          sample[1]=axis+frame.y;
+          sample[2]=time;
+          sample[3]=frame.presence;
+          brushTrail.unshift(sample);
+        }
+        atmosphere.rect("brushPath[0]",frame.x+.5,axis+frame.y,time,frame.presence);
+        brushTrail.forEach(([x,y,start,force],i)=>atmosphere.rect("brushPath["+(i+1)+"]",x,y,start,force));
+      }
+      atmosphere.sample("flowerWash",3,flowers.texture);
+      atmosphere.set("washReady",Number(flowers.ready));
       atmosphere.sample("landscapeMap",2,lake);
       atmosphere.sample("film",0,image);
       atmosphere.sample("grain",1,grain);
@@ -276,6 +297,14 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
       }
       if (gallery>.056 && gallery<.93) {
         undergrowth();
+        if(flowers.ready && gallery>.29 && gallery<.72){
+          setup(atmosphere);
+          atmosphere.int("foregroundWash",1);
+          atmosphere.sample("flowerWash",3,flowers.texture);
+          atmosphere.sample("grain",1,grain);
+          gl.drawArrays(gl.TRIANGLES,0,3);
+          atmosphere.int("foregroundWash",0);
+        }
         setup(grasses);
         grasses.set("density",density*(small?1.08:1.));
         gl.drawArrays(gl.POINTS,0,small?310000:558000);

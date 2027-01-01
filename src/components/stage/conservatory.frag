@@ -1,5 +1,9 @@
 uniform sampler2D film;
 uniform sampler2D grain;
+uniform sampler2D flowerWash;
+uniform float washReady;
+uniform bool foregroundWash;
+uniform vec4 brushPath[11];
 uniform float gallery;
 uniform float gather;
 uniform float opening;
@@ -19,7 +23,95 @@ float fog(vec2 p) {
   return v;
 }
 float haze(vec2 d) {return exp(-dot(d,d));}
+// Use only the low frequencies of the painting as a colour palette.
+// Long bands of pigment move independently of the finer surface ripples.
+vec3 gardenWash(vec2 screen,float wet) {
+  float reach=smoothstep(.125,.58,gallery);
+  float exitPath=smoothstep(.58,.86,gallery);
+  float t=time*.39;
+  vec2 q=screen-vec2(.5,.562);
+  q*=vec2(clamp(aspect/1.56,.61,.94),.87)*(1.06-.12*reach-.19*exitPath);
+  q+=vec2(.5,.5)+.23*eye+vec2(.045*(1.-reach),.073*(exitPath+reach-1.));
+  float water=smoothstep(.52,.71,q.y);
+  float flow=mix(1.,-1.25,water);
+  float swing=sin(12.*q.y+flow*t+2.*gallery);
+  float curl=fog(q*vec2(3.1,13.)+vec2(-.63*t*flow,.18*t))-.5;
+  float streak=fieldAt(q*vec2(5.,92.)+vec2(t*1.21*flow,1.6*curl))-.5;
+  float shimmer=fieldAt(q*vec2(8.,338.)-vec2(flow*t*2.,curl))-.5;
+  vec2 bend=vec2(.062*swing+.145*curl+.046*streak+.014*shimmer,
+                 .032*curl+.012*sin(8.*q.x+t*.79)+.004*streak);
+  // Soften fine horizontal ridges only under the damp brush.
+  bend=mix(bend,vec2(.062*swing+.145*curl,.032*curl+.012*sin(8.*q.x+t*.79)),.74*wet);
+  // Diffuse the shoreline most strongly to avoid a second row of flowers.
+  float bank=haze(vec2(0.,(q.y-.5)*10.));
+  vec3 base=textureLod(flowerWash,q+bend,5.25+1.6*bank+.88*wet).rgb;
+  vec3 veil=textureLod(flowerWash,q-bend*.73+vec2(.038*cos(t),.021*curl),6.18+.52*wet).rgb;
+  vec3 pigment=mix(base,veil,.32+.19*wet);
+  pigment=max(vec3(0.),mix(vec3(dot(pigment,vec3(.27,.59,.14))),pigment,1.32));
+  pigment*=vec3(.86,.98,1.04)*(.91+.24*curl+.072*streak+.035*shimmer);
+  pigment*=1.-.31*bank;
+  return pigment;
+}
+
+// Drag broken strands of pigment along a narrow brush track.
+vec2 wetBrush(vec2 q,out float ink){
+  ink=0.;
+  vec2 metric=vec2(aspect,1.);
+  vec2 pull=vec2(0.);
+  for(int i=0;i<10;i++){
+    vec4 a=brushPath[i], b=brushPath[i+1];
+    float age=time-b.z;
+    if(age>.72 || min(a.w,b.w)<.025) break;
+    vec2 stepXY=(a.xy-b.xy)*metric;
+    float speed=length(stepXY);
+    if(speed<.0001) continue;
+    vec2 dir=stepXY/speed;
+    vec2 d=(q-b.xy)*metric;
+    d-=dir*clamp(dot(d,dir),0.,speed);
+    float r2=dot(d,d);
+    if(r2>.0025) continue;
+    float tooth=fieldAt(q*vec2(31.,72.)*metric);
+    float radius=.020+.008*tooth;
+    float bristle=exp(-r2/(radius*radius))*(1.-smoothstep(.001,.0025,r2));
+    float strength=min(speed,.065)*min(a.w,b.w)*exp(-3.1*age)*(1.-smoothstep(.38,.58,age));
+    pull+=dir*strength*bristle*(.99+.22*tooth);
+    ink+=strength*bristle;
+  }
+  ink=1.-exp(-42.*ink);
+  return q-pull/(metric*(1.+16.*length(pull)));
+}
+// A translucent wash catches light on the wet fibres even over flat colours.
+vec3 pigmentTrail(vec3 colour,vec2 q,float ink){
+  if(ink<.001)return colour;
+  float fibre=fieldAt(q*vec2(27.,66.));
+  vec3 tint=mix(vec3(.46,.91,.87),vec3(1.,.72,.44),smoothstep(.4,.8,q.y));
+  return mix(colour,colour*1.35+tint*(.30+.14*fibre),ink*.76);
+
+}
 void main() {
+  if(foregroundWash){
+    vec2 q=vec2(uv.x,1.-uv.y);
+    if(q.y<.40 || q.y>.99) discard;
+    float ink;
+    q=wetBrush(q,ink);
+    float t=time*.39;
+    float drift=fieldAt(q*vec2(6.,34.)-vec2(.7*t,0.))-.5;
+    float fibre=fieldAt(q*vec2(9.,360.)-vec2(2.*t,drift))-.5;
+    float x=q.x+.032*drift+.016*fibre+.014*sin(.61*t+9.*q.x);
+    float lift=.115*exp(-squared((x-.18)/.082))
+              +.076*exp(-squared((x-.45)/.055))
+              +.126*exp(-squared((x-.72)/.102))
+              -.048*exp(-squared((x-.32)/.094))
+              -.055*exp(-squared((x-.91)/.064));
+    float bank=q.y+lift+.076*drift+.035*fibre+.016*sin(28.*x+t*.34);
+    float cover=smoothstep(.613,.724,bank)*smoothstep(.49,.603,q.y)*(1.-smoothstep(.746,.85,q.y));
+    float opacity=cover*(.56+.48*fibre+.24*drift)*smoothstep(.29,.48,gallery)
+                  *(1.-smoothstep(.59,.72,gallery))*(1.-smoothstep(.0,.24,gather));
+    vec3 colour=gardenWash(q+vec2(.052*fibre,.138+.024*drift+.68*lift),ink);
+    colour=pigmentTrail(colour,q,ink);
+    result=vec4(colour*(1.+.25*fibre),1.)*opacity;
+    return;
+  }
   vec2 p=(uv-.5)*vec2(aspect,1.);
   float radius=length((uv-.5)*vec2(1.15,1.29));
   float open=smoothstep(.015,.91,opening);
@@ -88,6 +180,13 @@ void main() {
     c=mix(c,woods,garden);
   }
   c*=1.-.63*smoothstep(.32,.82,radius);
+  float wash=washReady*smoothstep(.103,.394,gallery)*(1.-smoothstep(.605,.826,gallery));
+  if(wash>0.) {
+    float ink;
+    vec2 dragged=wetBrush(vec2(uv.x,1.-uv.y),ink);
+    vec3 colour=pigmentTrail(gardenWash(dragged,ink),dragged,ink);
+    c=mix(c,colour*(1.-.32*smoothstep(.36,.85,radius)),wash);
+  }
   c=mix(c,vec3(.005,.01,.026),smoothstep(.35,.79,gather));
   float sky=1.-smoothstep(.686,.864,gallery);
   result=vec4((c+.012*grainValue)*sky,sky);

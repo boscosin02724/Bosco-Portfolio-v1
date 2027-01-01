@@ -5,12 +5,14 @@ const films = animationProjects.map(film => ({ name: film.title, slug: film.slug
 export const filmFor = (slug: string) => animationProjects.find(film => film.slug === slug);
 export const dinnerPhoto=(id:string)=>new URL(`../media/dinner/AND_${id}.jpg`,import.meta.url).href;
 export const dinner={name:"Buccellati HJ VIP Dinner",slug:"buccellati-hj-vip-dinner",image:dinnerPhoto("5490-2")};
+export const prudential={name:"Prudential Wealth HNW Launch Event (In progress)",slug:"prudential-wealth-hnw-launch-event",image:"/projects/prudential/hero.jpg"};
+export const facade={name:"Naked Eye 3D Display Design (Concept)",slug:"naked-eye-3d-display-design",image:"/projects/facade/poster.jpg"};
 const poly={name:"Poly MGM Museum Luminous Brilliance",slug:"poly-mgm-museum-luminous-brilliance",image:""};
 const [bosideng,hahalulu,mplus,...remaining] = projects.filter(p => "slug" in p);
-export const work = [bosideng,mplus,dinner,hahalulu,...remaining, {name:"Vividly Hong Kong by Hong Kong Design Centre",slug:"vividly-hong-kong",image:""},poly,{name:"TIFFANY & CO. MACAU 2027 EXHIBITION Concept Design",slug:"tiffany-macau-2027",image:"/projects/tiffany/1.webp"},{name:"Social Media Post Design",slug:"social-media-post-design",image:""}, ...films];
+export const work = [bosideng,prudential,facade,mplus,dinner,hahalulu,...remaining, {name:"Vividly Hong Kong by Hong Kong Design Centre",slug:"vividly-hong-kong",image:""},poly,{name:"TIFFANY & CO. MACAU 2027 EXHIBITION Concept Design",slug:"tiffany-macau-2027",image:"/projects/tiffany/1.webp"},{name:"Social Media Post Design",slug:"social-media-post-design",image:""}, ...films];
 export const vividMedia="/projects/vividly/";
 export const motionKV=vividMedia+"motion-kv.mp4";
-export const previews:Record<string,string>={"social-media-post-design":new URL("../media/hkdi-igshowreel.mp4",import.meta.url).href,"3d-animation":"/thumbs/animation-crt.mp4","vividly-hong-kong":motionKV,[poly.slug]:new URL("../media/poly-mgm.mp4",import.meta.url).href};
+export const previews:Record<string,string>={[facade.slug]:"/projects/facade/display.mp4","social-media-post-design":new URL("../media/hkdi-igshowreel.mp4",import.meta.url).href,"3d-animation":"/thumbs/animation-crt.mp4","vividly-hong-kong":motionKV,[poly.slug]:new URL("../media/poly-mgm.mp4",import.meta.url).href};
 export const photo = "https://bc813323.boscography.pages.dev/";
 export const number=(i:number)=>String(i+1).padStart(2,"0");
 const frenchMay=new URL("../media/french-may-merch.png",import.meta.url).href;
@@ -36,10 +38,11 @@ const posters: Record<string,string> = {
   [photographicArt.slug]:"photographic-art"
 };
 export function posterFor(p:typeof work[number]){
+  if(p.slug===prudential.slug)return "/projects/prudential/preview.jpg";
   if (filmFor(p.slug)) return "/thumbnails/3d-home/"+p.slug+".jpg";
   return posters[p.slug] ? "/thumbs/"+posters[p.slug]+".jpg" : cover(p);
 }
-export const thumbnailFor=(p:typeof work[number])=>posters[p.slug] ? "/thumbs/strip/"+posters[p.slug]+".jpg" : posterFor(p);
+export const thumbnailFor=(p:typeof work[number])=>p.slug===prudential.slug ? "/projects/prudential/thumb.jpg" : posters[p.slug] ? "/thumbs/strip/"+posters[p.slug]+".jpg" : posterFor(p);
 // For the projected glass use artwork without a second title behind
 // the new lettering. The index and case studies keep the original covers.
 const plates: Record<string,string> = {
@@ -52,6 +55,8 @@ export const plateFor=(item:Exhibit)=>plates[item.slug]??posterFor(item);
 // Pair a short label with the full, unchanged project name and route.
 const captions:Record<string,[string,string,string,string]>={
   [bosideng.slug]:["Bosideng","50th Anniversary Exhibition","Exhibition design","142 135 255"],
+  [facade.slug]:["Naked Eye 3D","Display Design · Concept","3D motion design","137 178 255"],
+  [prudential.slug]:["Prudential Wealth","HNW Launch Event · In progress","Event visualisation","220 49 74"],
   [mplus.slug]:["M+ Gala","5th Anniversary Gala Dinner","Visual identity","238 121 208"],
   [dinner.slug]:["Buccellati","High Jewellery VIP Dinner","Event design","235 171 96"],
   [hahalulu.slug]:["HAHALULU","MGM Macau","Spatial design","247 130 110"],
@@ -80,12 +85,12 @@ export const linkTo=(p:typeof work[number])=>p.slug===photographicArt.slug ? pho
 // external photography site lives in the index and the main menu.
 const sections = [
   { name: "Exhibitions & Events", pieces: [
-    bosideng.slug, poly.slug, "tiffany-macau-2027", mplus.slug, dinner.slug, hahalulu.slug
+    bosideng.slug, prudential.slug, poly.slug, "tiffany-macau-2027", mplus.slug, dinner.slug, hahalulu.slug
   ] },
   { name: "Brand & Motion", pieces: [
     "french-may-monalisa-merch", "vividly-hong-kong", "social-media-post-design", "dj-snake-live-in-hong-kong"
   ] },
-  { name: "3D Animation", pieces: films.map(f => f.slug) }
+  { name: "3D Animation", pieces: [facade.slug,...films.map(f => f.slug)] }
 ];
 const bySlug = new Map(collection.map(p => [p.slug, p]));
 export const groups = ["All projects", ...sections.map(s => s.name)];

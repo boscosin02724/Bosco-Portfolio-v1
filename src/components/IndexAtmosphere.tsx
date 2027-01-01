@@ -86,8 +86,8 @@ export function IndexAtmosphere({restored,reversing,finish,moveGlass}:Flight){
       ty=(.5-e.clientY/innerHeight)*.065;
     };
     const start=performance.now();
-    const handoff=1450;
-    const duration=3050;
+    const handoff=1230;
+    const duration=2470;
     let playhead=(reduced || restored)?duration:0,previous=start,old=-1;
     reversing.current=reduced?null:false;
     // One reversible clock, including the handoff to the live home renderer.
@@ -98,8 +98,8 @@ export function IndexAtmosphere({restored,reversing,finish,moveGlass}:Flight){
       previous=now;
       playhead=back ? (reduced?0:Math.max(0,playhead-elapsed*1.16)) : Math.min(duration,playhead+elapsed);
       if(playhead!==old){
-        const skyLight=ease(735,handoff,playhead);
-        const grid=ease(2540,duration,playhead);
+        const skyLight=ease(570,handoff,playhead);
+        const grid=ease(2020,duration,playhead);
         modal.style.setProperty("--sky-light",String(skyLight));
         modal.style.setProperty("--grid-light",String(grid));
         modal.toggleAttribute("data-landed",grid===1);
@@ -109,10 +109,10 @@ export function IndexAtmosphere({restored,reversing,finish,moveGlass}:Flight){
         old=playhead;
       }
       if(back && playhead===0){finish();return}
-      if(scene && playhead>=670 && (reduced || playhead<duration || now-last>=30)){
+      if(scene && playhead>=500 && (reduced || playhead<duration || now-last>=30)){
         last=now;
         x+=(tx-x)*.07;y+=(ty-y)*.07;
-        scene.paint(reduced?0:(now-start)*.001,ease(1290,2610,playhead),x,y,reduced);
+        scene.paint(reduced?0:(now-start)*.001,ease(575,2110,playhead),x,y,reduced);
       }
       if(!reduced || (scene && !scene.loaded() && now-start<5000))frame=requestAnimationFrame(draw);
     };

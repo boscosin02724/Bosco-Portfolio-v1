@@ -197,3 +197,25 @@ body:has(.vertical-home){overflow-x:clip}
   .vertical-index { transition: background-color 1.35s cubic-bezier(.37,0,.25,1), color .8s ease; }
   .index-backdrop .archive-atmosphere { transition: opacity 1.35s cubic-bezier(.37,0,.25,1); }
 }
+
+.prudential .case-hero-overlay{padding-bottom:max(120px,15vh);background:linear-gradient(transparent 38%,#160105d9)}
+.prudential .case-hero-copy h1{font-size:min(7.6vw,10vh);line-height:1;margin-bottom:1rem}
+.pru-gallery{padding:4vw 2vw 10vw;background:#100709;color:white}
+.pru-gallery figure{margin:0 0 5vw}
+.pru-gallery figcaption{display:flex;justify-content:space-between;gap:1em;padding:1.2em 0;font:normal clamp(11px,1vw,16px)/1.4 monospace}
+.pru-gallery img{display:block;width:100%;height:auto}
+.pru-wipe{position:relative;aspect-ratio:16/9;overflow:hidden;isolation:isolate;user-select:none}
+.pru-wipe img{position:absolute;inset:0;height:100%;object-fit:cover}
+.pru-wipe img:first-child{filter:grayscale(1) brightness(1.65)}
+.pru-wipe span{position:absolute;top:0;bottom:0;width:1px;background:white;box-shadow:0 0 5px #0007}
+.pru-wipe b{position:absolute;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:clamp(34px,4vw,58px);aspect-ratio:1;border-radius:50%;border:1px solid #fffc;background:#15080b77;backdrop-filter:blur(9px);font:normal 22px sans-serif}
+.pru-wipe input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y;direction:ltr}
+.pru-wipe:focus-within{outline:2px solid white;outline-offset:3px}
+.pru-wipe{cursor:ew-resize;touch-action:pan-y}
+.pru-wipe>*{pointer-events:none}
+.portfolio-stage .detail-layer .prudential .case-hero-copy:before{content:"[ IN PROGRESS ]"}
+.portfolio-stage .detail-layer[tabindex="-1"]:focus{outline:none}
+.facade-page .vivid-films{padding:6vh 4vw 16vh;background:#07080a;color:white}
+.facade-page .vivid-films figure{width:min(100%,46vh);margin:auto}
+.facade-page .vivid-films figcaption{display:flex;justify-content:space-between;padding-bottom:14px;font:13px var(--mono)}
+.facade-page .vivid-films video{display:block;width:100%;height:auto;aspect-ratio:2160/3700;object-fit:contain}

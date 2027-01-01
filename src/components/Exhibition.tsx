@@ -57,12 +57,16 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   const movie = useRef<HTMLVideoElement>(null);
   const blocked = expanded || !!panel;
   const [covered, setCovered] = useState(false);
-  const suspended = expanded || panel==="reel" || (panel==="projects" && covered);
+  const suspended = expanded || (!!panel && covered);
+  const joinReel = useCallback((progress:number,width:number,height:number)=>{
+    stage.current?.joinReel(progress,width,height);
+    setCovered(progress===1);
+  },[]);
   const moveGlass = useCallback((exit:number, opaque:boolean) => {
     stage.current?.clearGlass(exit);
     setCovered(opaque);
   },[]);
-  const stop = reduce || pause;
+  const stop = reduce || (statement && pause);
   const reel = useRef<HTMLVideoElement>(null);
   const [previewPaused, pausePreview] = useState(reduce);
   const [projecting, setProjecting] = useState(false);
@@ -194,7 +198,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   return <main id="work" className="exhibition archive-home night" ref={root} data-lenis-prevent
     data-intro={!inGallery} data-loading={loading} data-section={section} onClick={navigate}
     onDragStart={e=>e.preventDefault()}>
-    <CaseNav choose={choose}/>
+    <CaseNav choose={choose} quick/>
     <h1 className="sr-only">Bosco Sin — Selected projects</h1>
     <canvas className="scene" ref={canvas} aria-hidden="true"/>
     <Opening loading={loading}/>
@@ -234,14 +238,10 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
           <p className="print-name">{piece.subtitle}</p>
         </a>
       </div>
-      <button className="rail-intro" onClick={()=>select(INTRO)}><ArrowUp size={15}/> Introduction</button>
+      <button className="rail-intro" onClick={()=>select(INTRO)}>Introduction</button>
       <button className="rail-works" onClick={choose}><LayoutGrid size={15}/> View all projects</button>
       <a className="view-piece" href={href} onClick={openProject}>View project<ArrowUpRight/></a>
       <div className="playback-tools">
-        {!reduce && <button className="pause-scene" onClick={()=>setPause(v=>!v)}
-          aria-label={pause?"Resume motion":"Pause motion"} title={pause?"Resume motion":"Pause motion"}>
-          {pause?<Play/>:<Pause/>}
-        </button>}
         {total>1 && <>
           <button className="step step-prev" aria-label="Previous project" onClick={()=>step(-1)}><ArrowLeft/></button>
           <div className="frame-count" aria-label={index+1+" of "+total}>
@@ -251,7 +251,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
         </>}
       </div>
     </section>
-    {!expanded && panel && <GalleryPanel moveGlass={moveGlass} panel={panel} initial={0} close={close}/>}
+    {!expanded && panel && <GalleryPanel home={()=>select(REEL)} joinReel={joinReel} moveGlass={moveGlass} panel={panel} initial={0} close={close}/>}
   </main>;
 }
 

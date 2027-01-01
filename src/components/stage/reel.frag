@@ -1,4 +1,5 @@
 uniform float glassExit;
+uniform float fusion;
 uniform sampler2D film;
 uniform sampler2D room;
 uniform vec2 pixel;
@@ -48,15 +49,15 @@ void main() {
       vec3 b=.25*(texture(room,uv+off).rgb+texture(room,uv-off).rgb+
                   texture(room,uv+inv).rgb+texture(room,uv-inv).rgb);
       c=mix(c,b,core*depthCue*.51);
-      float dusk=depthCue*(.13+.51*core);
+      float dusk=depthCue*(.09+.25*core);
       c*=1.-dusk;
       vec3 mist=mix(vec3(.048,.086,.095),vec3(.109,.064,.154),smoothstep(.21,.444,gallery));
       c+=mist*depthCue*core*.43;
     }
     float read=smoothstep(.492,.569,gallery)*(1.-smoothstep(.59,.727,gallery));
-    float shade=ridge((screen.y-.78)*7.)*(1.-smoothstep(.32,.52,abs(screen.x-.5)));
-    c*=1.-.68*read*shade;
-    c*=1.-mix(.47,.72,smoothstep(.06,.26,gallery))*smoothstep(.34,.51,abs(screen.y-.5));
+    float shade=ridge((screen.y-.714)*10.5)*ridge((screen.x-.5)*min(4.3,3.1*aspect));
+    c*=1.-.51*read*shade;
+    c*=1.-(mix(.47,.72,smoothstep(.06,.26,gallery))-.21*read)*smoothstep(.34,.51,abs(screen.y-.5));
     if(opening<.74){
       float dawn=smoothstep(.04,.74,opening);
       c=mix(folds(screen-vec2(.5,.47)),c,dawn);
@@ -111,6 +112,7 @@ void main() {
   float focus=(1.-smoothstep(.085,.187,abs(onAxis.y-.5)))
              *(1.-smoothstep(.26,.377,abs(onAxis.x-.5)));
   vec2 pin=mix(sourceUV(tex),sourceUV(screen),mainFace ? 1. : mix(.40,1.,focus));
+  pin=mix(pin,sheet,smoothstep(.38,.9,fusion));
   vec2 ray=pin-refraction*(1.-.93*focus);
   vec3 transmitted=filmAt(ray);
   if(softness>.1 && focus<.99){
@@ -157,6 +159,7 @@ void main() {
   float transmit=mix(mainFace ? .922 : mix(.725,.89,exposure),.978,focus);
   float emerge=mainFace ? 1. : smoothstep(.01,.42,develop());
   float alpha=(1.-smoothstep(.16,.97,glassExit))*emerge*(1.-smoothstep(.39,.93,assembly()));
+  if(!mainFace)alpha*=1.-smoothstep(.43,.66,fusion);
   float density=glass*mix(transmit,1.,wall)*(1.-foot*blades*.86);
   vec3 halo=pearl*(.076*wall*caustic+.55*join);
   result=mix(mark,vec4((c*density+halo*(1.-glass))*alpha,density*alpha),filmLight);

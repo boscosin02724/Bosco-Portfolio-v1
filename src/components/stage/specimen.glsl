@@ -35,6 +35,15 @@ vec3 specimen(vec3 packedPosition, vec2 leafOffset, int landscape,
   // most of the natural width of the brush strokes.
   portrait=1.-smoothstep(.5,1.32,aspect);
   float sx=mix(.59,1.18,portrait);
+  if(landscape==3){
+    // Scale about each flower centre, preserving round petals on phones.
+    vec2 local=(leafOffset*255.-128.)/960.;
+    float scale=clamp(sqrt(aspect),.65,1.38);
+    vec2 bank=uv+local*(vec2(scale/aspect,scale)-1.);
+    float wind=.009*sin(8.*bank.x+t*1.44+z)*(.58-local.y*5.);
+    bank.x+=wind;
+    return place(vec3(bank.x*z,(axis-bank.y)*z,z));
+  }
   uv.x+=portrait*(landscape==2 ? -.206 : petal ? .422 : .185);
   uv.y-=portrait*(petal ? .025 : .043);
   if(petal) {

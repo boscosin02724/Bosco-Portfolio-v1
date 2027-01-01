@@ -15,15 +15,19 @@ type View=keyof typeof views;
 export type Panel = "projects" | "reel";
 type PanelProps = {
   panel: Panel;
+  joinReel: (progress:number,width:number,height:number) => void;
   moveGlass: (exit:number, opaque:boolean) => void;
   initial: number;
   close: () => void;
+  home: () => void;
 };
 
-export function GalleryPanel({ panel, initial, close, moveGlass }: PanelProps) {
+export function GalleryPanel({ panel, initial, close, home, moveGlass, joinReel }: PanelProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const reversing = useRef<boolean | null>(null);
+  const retract=useRef<null | (()=>void)>(null);
   const back = () => {
+    if(panel==="reel" && retract.current){retract.current();return}
     if(panel==="projects" && reversing.current!==null && !matchMedia("(prefers-reduced-motion: reduce)").matches) reversing.current=true;
     else close();
   };
@@ -41,11 +45,47 @@ export function GalleryPanel({ panel, initial, close, moveGlass }: PanelProps) {
     const modal = dialog.current!;
     modal.showModal();
     if (saved) modal.scrollTop=saved.scroll;
-    if (panel === "reel") void reel.current?.play().catch(() => {});
+    let frame=0;
+    if(panel==="reel"){
+      const video=reel.current!;
+      const player=modal.querySelector<HTMLElement>(".panel-inner")!;
+      const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+      let progress=reduced ? 1 : 0, last=performance.now(), returning=false, started=false;
+      // The live glass and native controls share one reversible playhead.
+      const draw=(now:number)=>{
+        const dt=Math.max(0,Math.min(64,now-last));
+        last=now;
+        progress=Math.max(0,Math.min(1,progress+dt/(returning ? -920 : 1140)));
+        const t=Math.max(0,Math.min(1,(progress-.73)/.27));
+        const blend=t*t*(3-2*t);
+        joinReel(progress,modal.offsetWidth/innerWidth,modal.offsetHeight/innerHeight);
+        player.style.opacity=String(blend);
+        player.style.transform="scale("+(.87+.13*Math.min(1,t*1.6))+")";
+        modal.style.setProperty("--veil",String(blend));
+        if(!started && !returning && progress>=.82){
+          started=true;
+          void video.play().catch(()=>{});
+        }
+        if(returning && progress===0){close();return}
+        if(returning || progress<1)frame=requestAnimationFrame(draw);
+      };
+      if(!reduced)retract.current=()=>{
+        if(returning)return;
+        video.pause();
+        returning=true;
+        last=performance.now();
+        cancelAnimationFrame(frame);
+        frame=requestAnimationFrame(draw);
+      };
+      draw(last);
+    }
     return () => {
+      cancelAnimationFrame(frame);
+      retract.current=null;
+      if(panel==="reel")joinReel(0,1,1);
       modal.close();
     };
-  }, [panel, close, saved]);
+  }, [panel, close, saved, joinReel]);
   return createPortal(
     <dialog ref={dialog} className={"studio-dialog panel-" + panel}
       data-lenis-prevent aria-label={panel === "projects" ? "Project index" : "Showreel"}
@@ -53,13 +93,17 @@ export function GalleryPanel({ panel, initial, close, moveGlass }: PanelProps) {
       onClick={e => { if (e.target === e.currentTarget) back(); }}>
       {panel==="projects" && <>
         <IndexAtmosphere restored={!!saved} reversing={reversing} finish={close} moveGlass={moveGlass}/>
-        <div><CaseNav choose={resetIndex}/></div>
+        <div><CaseNav choose={resetIndex} onHome={()=>{
+          // Prepare the reel behind the sky, then fly back using Back's clock.
+          home();
+          back();
+        }}/></div>
       </>}
       <div className="panel-inner">
         {panel==="projects" && <button className="panel-close" onClick={back}><ArrowLeft size={16}/>Back</button>}
         <header>
           <h2>{panel === "projects" ? <>Works<sup>[ {String(items.length).padStart(2,"0")} ]</sup></> : "Showreel"}</h2>
-          {panel==="reel" && <button className="panel-close" onClick={close}>Close <X size={19}/></button>}
+          {panel==="reel" && <button className="panel-close" onClick={back}>Close <X size={19}/></button>}
         </header>
         {panel === "projects" ? <>
           <div className="index-controls">

@@ -1,3 +1,6 @@
+import { flowerMarks } from "./flowerMarks";
+import markVertex from "./flowerMarks.vert?raw";
+import markFragment from "./flowerMarks.frag?raw";
 import gather from "./gather.glsl?raw";
 import type { Exhibit } from "../catalog";
 import { createSurface, type Shader } from "./gpu";
@@ -26,6 +29,7 @@ import glowFragment from "./glow.frag?raw";
 import waterFragment from "./glassPool.frag?raw";
 
 export type Frame = {
+  reelJoin?: { progress:number; width:number; height:number };
   orbitEntry?:number; glassExit?:number; dolly?: number; category: number; sectionBlend: number; scenery: number;
   progress: number; opening: number; gallery: number; reveal: number; selected?: string; reel?: HTMLVideoElement;
   leaving?: { list: Exhibit[]; track: number; category: number };
@@ -50,7 +54,9 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
   const space = pointField+"\n"+specimen;
   const scene = gpu.target(true,true);
   const projection = createReel(gpu,textures,space,scans.field,grain,scene);
-  const dispose = () => { projection.dispose(); imprints.dispose(); scans.dispose(); gl.deleteTexture(grain); textures.dispose(); gpu.dispose(); };
+  const marks=flowerMarks(gpu);
+  const labels=gpu.program(markVertex,markFragment,space);
+  const dispose = () => { gl.deleteTexture(marks); projection.dispose(); imprints.dispose(); scans.dispose(); gl.deleteTexture(grain); textures.dispose(); gpu.dispose(); };
   const sky = gpu.program(quad, atmosphereFragment);
   const cloud = gpu.program(gather+samples, splat, space);
   const canopy = gpu.program(canopyVertex,splat,space);
@@ -64,7 +70,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
   const horizontal = gpu.target(), glow = gpu.target();
   try {
     projection.check();
-    for (const p of [sky, cloud, canopy, rays, signals, panel, imprint, blur, pool]) p.check();
+    for (const p of [sky, labels, cloud, canopy, rays, signals, panel, imprint, blur, pool]) p.check();
   } catch (error) {
     dispose();
     throw error;
@@ -143,6 +149,27 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
       gl.viewport(0,0,canvas.width,canvas.height);
       gl.disable(gl.DEPTH_TEST);
       const undergrowth=()=>{
+        if(scans.hasIntro()){
+          configure(cloud);
+          cloud.set("pixelScale",Math.sqrt(sampleStep * canvas.width * canvas.height / 960000));
+          cloud.set("change",0);
+          cloud.set("dolly",0);
+          cloud.set("gather",frame.orbitEntry ?? 0);
+          cloud.set("arrivalPath",frame.gallery);
+          cloud.set("course",0);
+          cloud.int("landscape",3);
+          cloud.int("incoming",0);
+          scans.render(3);
+          if(frame.gallery>.32 && frame.gallery<.7){
+            gl.bindVertexArray(null);
+            configure(labels);
+            labels.set("path",frame.gallery);
+            labels.set("exitPhase",frame.orbitEntry ?? 0);
+            labels.sample("marks",5,marks);
+            gl.drawArrays(gl.POINTS,0,16);
+          }
+          return;
+        }
         configure(canopy);
         canopy.set("gallery",frame.gallery);
         canopy.set("pixelScale",Math.sqrt(sampleStep * canvas.width * canvas.height / 966000));

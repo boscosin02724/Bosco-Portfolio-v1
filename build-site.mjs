@@ -23,6 +23,8 @@ await cp(source, output, {
 
 // Serve deep links even on static hosts without rewrite support.
 const pages = [
+  "naked-eye-3d-display-design",
+  "prudential-wealth-hnw-launch-event",
   "bosideng-50th-anniversary-exhibition", "hahalulu-mgm-macau", "mplus-gala",
   "dj-snake-live-in-hong-kong", "french-may-monalisa-merch", "3d-animation",
   "vividly-hong-kong", "buccellati-hj-vip-dinner", "poly-mgm-museum-luminous-brilliance",

@@ -12,7 +12,8 @@ type Message = { scene: number; buffer: ArrayBuffer; paths: ArrayBuffer };
 const palettes = [
   { key: [.88, .89, 1], fill: [.29, .39, .93] },
   { key: [.94, .96, .84], fill: [.34, .56, .46] },
-  { key: [1, .94, .74], fill: [.68, .62, .23] }
+  { key: [1, .94, .74], fill: [.68, .62, .23] },
+  { key: [1, .85, .62], fill: [.23, .65, .68] }
 ];
 
 export function createLandscapes(gpu: Surface, wake: () => void) {
@@ -44,7 +45,8 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
   const request = (index: number) => {
     if (!failed && !scans.has(index) && !pending.has(index)) {
       pending.add(index);
-      worker.postMessage(index);
+      worker.postMessage({scene:index, image:index===3
+        ? new URL("../../media/intro-flowers.png",import.meta.url).href : undefined});
     }
   };
   worker.onmessage = ({ data }: MessageEvent<Message>) => {
@@ -66,6 +68,8 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
     wake();
   };
   worker.onerror = () => { failed = true; worker.terminate(); wake(); };
+
+  request(3); // Intro is separate from the three rotating gallery landscapes.
 
   function sequence(category: number, last: number, progress: number) {
     let to = category-1;
@@ -121,7 +125,7 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
     gl.bindVertexArray(null);
   }
   return {
-    field, sequence, render, resize, bindPaths,
+    hasIntro:()=>!!scans.get(3)?.count, field, sequence, render, resize, bindPaths,
     ready: (category: number) => failed || scans.has(category-1),
     dispose() {
       worker.onmessage = worker.onerror = null;

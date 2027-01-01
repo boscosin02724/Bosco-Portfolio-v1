@@ -347,9 +347,14 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     },
     goToCards() {
       preview=undefined;
-      target=frame.gallery=1;
-      flight=1;
-      travelTime=0;
+      if(frame.gallery>=1)return;
+      beginFlight(1);
+      travelTime=Math.min(travelTime,1.65);
+      wake();
+    },
+    joinReel(progress:number,width:number,height:number) {
+      frame.reelJoin={progress,width,height};
+      ink("--stage-ui",1-ramp(0,.4,progress));
       wake();
     },
     clearGlass(entry:number) {
@@ -407,6 +412,8 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       if (!dragging) return;
       dragging = false;
       velocity = clamp(speed, 8);
+      // A second swipe may have caught the previous spring mid-flight.
+      return frame.track - goal;
     },
     dispose() {
       done = true;

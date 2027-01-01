@@ -13,6 +13,7 @@ type Controls = {
 export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls) {
   let drag: Drag | null = null;
   let ignoreClick = false;
+  let wheelSettled = false;
   let dx = 0, dy = 0, moved = false, lastWheel = 0, wheelStart = 0;
   let remainder=0, direction=0, wheelEnd=0, rate=0, lastSample=0;
   const settleWheel = () => {
@@ -38,9 +39,14 @@ export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls
     const x = (event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX) * unit;
     const y = (event.shiftKey ? 0 : event.deltaY) * unit;
     const now = performance.now();
+    if(drag)return;
     const gap=now-lastWheel;
     lastWheel=now;
     const amount=Math.abs(y)>=Math.abs(x) ? y : x;
+    // Tiny trackpad events can outlive the 95 ms snap timer. Don't count
+    // them towards another 14 px gesture after the rail has settled.
+    if(wheelSettled && gap<=150 && Math.abs(amount)<1.6)return;
+    wheelSettled=false;
     const reverse=(direction || Math.sign(Math.abs(dy)>=Math.abs(dx)?dy:dx))*amount<0;
     if(gap>150 || (reverse && Math.abs(amount)>3)){
       settleWheel();
@@ -96,7 +102,10 @@ export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls
       stage.wheel(Math.max(-.5,Math.min(.5,remainder+rate*.064)));
     }else return;
     clearTimeout(wheelEnd);
-    wheelEnd=window.setTimeout(settleWheel,95);
+    wheelEnd=window.setTimeout(()=>{
+      settleWheel();
+      wheelSettled=true;
+    },95);
   };
   const key = (event: KeyboardEvent) => {
     if (event.metaKey || event.altKey || event.ctrlKey || locked() || root.querySelector(".folio-options,.nav-info")) return;
@@ -159,10 +168,14 @@ export function bindGestures(root: HTMLElement, stage: Stage, controls: Controls
         if(commit && dir<0) controls.section(-1);
         stage.scrub(undefined,0);
       }else if(controls.row()){
-        const momentum=Math.max(-1.8,Math.min(1.8,speed*.15));
-        const steps=Math.round(Math.max(-5,Math.min(5,delta))+momentum);
-        stage.release(commit ? speed : 0);
-        if(commit && dir) controls.step(steps || dir);
+        const offset=stage.release(commit ? speed : 0) ?? Math.max(-5,Math.min(5,delta));
+        // Keep the original spring velocity. Only prevent a fast lift from
+        // projecting two extra cards beyond the one under the finger.
+        const momentum=Math.max(-1,Math.min(1,speed*.15));
+        const steps=Math.round(offset+momentum);
+        const nudge=offset*dir>0 && (Math.abs(offset)>.22 || Math.abs(speed)>.69);
+        if(commit && steps) controls.step(steps);
+        else if(commit && nudge) controls.step(dir);
       }else if(drag.vertical){
         if(commit && dir)navigate(true,dir);
         stage.scrub(undefined,0);

@@ -68,6 +68,7 @@ void main() {
   if (j>.93) color=mix(color,vec3(.19,.28,.98),.63);
   color=mix(color,vec3(.51,.32,.96),.76*smoothstep(.633,.81,gallery));
   float energy=smoothstep(.056,.221,gallery)*(1.-smoothstep(.752,.902,gallery));
+  energy*=1.-.94*smoothstep(.33,.54,gallery)*(1.-smoothstep(.60,.78,gallery));
   float far=(1.-smoothstep(3.8,6.5,z));
   float soft=1.-smoothstep(.28,1.28,z);
   float radius=1.12+1.86*pow(h,4.)+.85*sparkle+tilt;

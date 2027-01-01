@@ -7,7 +7,7 @@ import "./reel-intro.css";
 import { openProject, navigateToPortfolio } from "./openProject";
 import { CaseNav } from "./CaseNav";
 import { projects } from "../data/portfolio";
-import { dinnerPhoto, dinner, photo, motionKV, vividMedia, previews, work, posterFor, thumbnailFor, linkTo, rowFor, rows } from "./catalog";
+import { facade, dinnerPhoto, dinner, photo, motionKV, vividMedia, previews, work, posterFor, thumbnailFor, linkTo, rowFor, rows } from "./catalog";
 
 const dinnerGallery=[
   ["5506","Buccellati backdrop framed by flowers"],
@@ -180,4 +180,73 @@ export function SocialMediaPage(){
     }}/>
  <video src={"/projects/social.mp4"} controls playsInline preload="metadata" aria-label="Social Media Post Design"/>
  <a href="/"><ArrowLeft className="folio-icon" aria-hidden="true" /> Back to works</a></main><StudioFooter/></div>;
+}
+
+export function PrudentialPage(){
+  const [rendered,setRendered]=useState(38);
+  const root="/projects/prudential/";
+  const reveal=(e:React.PointerEvent<HTMLDivElement>)=>{
+    const box=e.currentTarget.getBoundingClientRect();
+    setRendered(Math.round(Math.max(0,Math.min(1,(e.clientX-box.left)/box.width))*100));
+  };
+  return <div className="case-page prudential"><CaseNav/><main>
+    <section className="case-hero case-hero-clean">
+      <img src={root+"hero.jpg"} alt="Red curtains surround the circular Prudential stage before the unveiling"/>
+      <div className="case-hero-overlay"><div className="case-hero-copy">
+        <h1>Prudential Wealth<br/>HNW Launch Event</h1><p>In progress</p>
+      </div></div>
+    </section>
+    <CaseStory story={{
+      overview:"A red thread runs through the proposal for Prudential Wealth’s Hong Kong launch, from the ribbons overhead to the curtain around the stage.",
+      role:"3D modelling & AI visualisation",
+      description:"I used GPT to help build a 3D model from the venue floor plan. The model let me check how the stage, seating and overhead ribbons would look from a guest’s seat.",
+      workflow:"I then used the model views as references for AI image generation, testing fabric, lighting and crowd placement to create mockups for the tender.",
+      info:[["Client","Prudential"],["Location","Hong Kong"],["Status","In progress"]]
+    }}/>
+    <section className="pru-gallery" aria-label="Tender visualisations">
+      <figure>
+        <figcaption><span>[ 04 ]  Model to render</span><span>Drag to compare  ↔</span></figcaption>
+        <div className="pru-wipe" data-lenis-prevent-touch=""
+          onPointerDown={e=>{
+            if(!e.isPrimary || e.button!==0)return;
+            e.preventDefault();
+            e.currentTarget.setPointerCapture(e.pointerId);
+            reveal(e);
+          }}
+          onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId))reveal(e)}}>
+          <img src={root+"model.png"} alt="Wireframe model of the main stage and seating" loading="lazy"/>
+          <img src={root+"hero.jpg"} alt="The same stage with red drapery, lighting and guests" style={{clipPath:`inset(0 ${100-rendered}% 0 0)`}}/>
+          <span aria-hidden="true" style={{left:rendered+"%"}}><b>↔</b></span>
+          <input type="range" min="0" max="100" value={rendered} aria-label="Reveal rendered image" aria-valuetext={rendered+"% rendered"} onChange={e=>setRendered(e.currentTarget.valueAsNumber)} />
+        </div>
+      </figure>
+      {[
+        ["conversation","The Reconnection","Two speakers on the circular stage beneath intersecting red ribbons"],
+        ["cocktail","Cocktail reception","Live musicians under the suspended 1848 Private Wealth screen"],
+        ["atelier","Louis Vuitton atelier","A proposed craft demonstration surrounded by illuminated displays"]
+      ].map(([id,title,alt],i)=><figure key={id}>
+        <figcaption>[ 0{i+5} ]  {title}</figcaption>
+        <img src={root+id+".jpg"} alt={alt} loading="lazy" decoding="async"/>
+      </figure>)}
+    </section>
+  </main><StudioFooter/></div>;
+}
+
+export function FacadePage(){
+  return <div className="vividly-page facade-page"><CaseNav/>
+    <MotionCover slug={facade.slug} title="Naked Eye 3D Display Design" subtitle="Concept"/>
+    <main>
+      <CaseStory story={{
+        overview:"A running shoe appears to float beyond the corner of a building in this ten-second display concept.",
+        role:"3D motion design",
+        description:"I used the corner of the screen to frame a brightly lit display box. As the shoe turns towards the street, its sole crosses the lower edge of the frame to create the illusion of depth.",
+        info:[["Format","Corner LED display"],["Duration","00:10"],["Status","Concept"]]
+      }}/>
+      <section className="vivid-films" aria-label="Display animation">
+        <figure><figcaption><span>Façade study</span><span>00:10</span></figcaption>
+          <video controls playsInline preload="metadata" aria-label="Naked Eye 3D full animation" poster={facade.image} src={previews[facade.slug]}/>
+        </figure>
+      </section>
+      <a href="/"><ArrowLeft className="folio-icon" aria-hidden="true" /> Back to works</a>
+    </main><StudioFooter/></div>;
 }
