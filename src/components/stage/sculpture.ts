@@ -1,6 +1,6 @@
 import type { Shader, Surface } from "./gpu";
 import type { Frame } from "./renderer";
-import { edgesOf, landscapeCuts, portraitCuts, segments, type Facet } from "./facets";
+import { landscapeCuts, portraitCuts, segments, type Facet } from "./facets";
 import word from "./boscosin.svg?raw";
 import quad from "./screen.vert?raw";
 import signatureFragment from "./signature.frag?raw";
@@ -16,8 +16,7 @@ const smooth=(a:number,b:number,x:number)=>{
 };
 const mix=(a:number,b:number,f:number)=>a+(b-a)*f;
 const cuts=(tiles:Facet[])=>tiles.map(tile=>({
-  corners:tile.map(([x,y])=>[x/480-.5,y/480-.5]),
-  outer:edgesOf(tile,tiles)
+  corners:tile.map(([x,y])=>[x/480-.5,y/480-.5])
 }));
 const wide=cuts(landscapeCuts), narrow=cuts(portraitCuts);
 const profile=segments.map(edge=>"vec4("+edge.flat().map(n=>(n/480-.5).toFixed(8)).join(",")+")");
@@ -58,7 +57,7 @@ type Setup=(p:Shader)=>void;
 export function createSculpture(gpu: Surface, scene: Target, room: Target, grain:WebGLTexture, optics:string, pose:string) {
   const {gl}=gpu;
   const sign=gpu.program(quad,signatureFragment);
-  const glass=gpu.program(crystalVertex,boundary+crystalFragment,optics+"\n"+growth);
+  const glass=gpu.program(boundary+crystalVertex,boundary+crystalFragment,optics+"\n"+growth);
   const resolve=gpu.program(quad,resolveFragment);
   const garden=createHabitat(gpu,pose+"\n"+growth,grain);
   const letters=lettering(gpu);
@@ -100,10 +99,9 @@ export function createSculpture(gpu: Surface, scene: Target, room: Target, grain
   }
   function plate(p:Shader,i:number) {
     if(i<0) return;
-    const {corners:[a,b,c,d],outer}=tiles[i];
+    const {corners:[a,b,c,d]}=tiles[i];
     p.rect("north",a[0],a[1],b[0],b[1]);
     p.rect("south",d[0],d[1],c[0],c[1]);
-    if(p===glass) p.rect("outside",outer[0],outer[1],outer[2],outer[3]);
   }
   function illuminate(setup:Setup){
     if(light<=0) return;
@@ -130,8 +128,9 @@ export function createSculpture(gpu: Surface, scene: Target, room: Target, grain
     glass.pair("viewport",gl.drawingBufferWidth,gl.drawingBufferHeight);
     for(let i=0;i<tiles.length;i++){
       sheet(glass,i);
-      gl.drawArrays(gl.TRIANGLES,0,36);
+      gl.drawArrays(gl.TRIANGLES,0,gallery>=.133 ? 12 : 36);
     }
+    if(gallery>.118) gl.drawArrays(gl.TRIANGLES,36,segments.length*6);
     gl.enable(gl.BLEND);
     if(gallery>.136 && gallery<.527) garden.draw(gallery,room.color,setup,poseOf);
     gl.disable(gl.DEPTH_TEST);
@@ -141,6 +140,7 @@ export function createSculpture(gpu: Surface, scene: Target, room: Target, grain
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
     resolve.use();
     resolve.sample("glass",0,scene.color);
+    resolve.set("softness",1-smooth(.135,.18,gallery));
     resolve.set("opacity",smooth(.018,.094,gallery)*(1-smooth(.056,.97,exit)));
     gl.drawArrays(gl.TRIANGLES,0,3);
   }

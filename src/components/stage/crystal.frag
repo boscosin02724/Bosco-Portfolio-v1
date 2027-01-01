@@ -1,7 +1,7 @@
 uniform sampler2D world;
 uniform sampler2D grain;
 uniform vec2 viewport;
-uniform vec4 outside;
+
 in vec3 model;
 in vec3 viewPoint;
 in vec2 tile;
@@ -43,19 +43,19 @@ vec3 studio(vec3 r) {
   light*=1.-.92*gauss((r.y-.15+.26*r.x)*12.);
   return light;
 }
-void edge(inout vec3 nearest,vec2 a,vec2 b,float exposed) {
+void edge(inout vec3 nearest,vec2 a,vec2 b) {
   vec2 e=b-a;
   vec2 n=normalize(vec2(e.y,-e.x));
   float d=abs(dot(n,model.xy-a));
   // An interior seam recedes into the common face as the walls touch.
-  d+=.045*joined*(1.-exposed);
+  d+=.045*joined;
   if(d<nearest.z) nearest=vec3(n,d);
 }
 vec3 splitRay(vec2 q,vec2 dispersion) {
   return vec3(texture(world,q+dispersion).r,texture(world,q).g,texture(world,q-dispersion).b);
 }
 
-// Intersect an internal ray with the four separate extrusions.
+// Intersect an internal ray with the extruded outline and both apertures.
 // A ray escaping through a polished side sees a different
 // part of the room from a parallel ray crossing the front and back faces.
 vec3 glassInterior(vec3 source,vec3 incident,vec2 uv,vec2 metric,vec3 original) {
@@ -113,16 +113,35 @@ void main(){
   vec3 n=normalize(cross(dFdx(viewPoint),dFdy(viewPoint)));
   n*=dot(n,V)>0.?-1.:1.;
   vec3 nearest=vec3(0.,0.,5.);
-  edge(nearest,north.xy,north.zw,outside.x);
-  edge(nearest,north.zw,south.zw,outside.y);
-  edge(nearest,south.zw,south.xy,outside.z);
-  edge(nearest,south.xy,north.xy,outside.w);
+  if(joined<1.){
+    edge(nearest,north.xy,north.zw);
+    edge(nearest,north.zw,south.zw);
+    edge(nearest,south.zw,south.xy);
+    edge(nearest,south.xy,north.xy);
+  }
+  float seamDistance=nearest.z;
+  if(wall<4 && gallery>.05){
+    bool filled=false;
+    float best=2.;
+    vec2 delta=vec2(0.);
+    for(int i=0;i<contour.length();i++){
+      vec2 a=contour[i].xy,b=contour[i].zw,e=b-a,q=model.xy-a;
+      vec2 v=q-e*clamp(dot(q,e)/dot(e,e),0.,1.);
+      if(dot(v,v)<best){best=dot(v,v);delta=v;}
+      if((a.y>model.y)!=(b.y>model.y) && q.x<e.x*q.y/e.y)filled=!filled;
+    }
+    float gap=(filled?1.:-1.)*sqrt(best)+.23*(1.-smoothstep(.05,.118,gallery));
+    if(gap<0.)discard;
+    if(gap<nearest.z)nearest=vec3((filled?-1.:1.)*delta*inversesqrt(max(best,1e-10)),gap);
+  }
   bool side=wall>=0;
   float d=side ? sectionDepth-abs(model.z) : nearest.z;
   vec3 outward=orient(side ? vec3(0.,0.,sign(model.z)):vec3(nearest.xy,0.));
   float bevel=1.-smoothstep(0.,.012,d);
   float feather=max(.00045,min(.007,fwidth(d)*.47));
-  float cut=mix(.63,1.,joined);
+  // Keep the moving panes diffuse until the silhouette has closed.
+  float satin=1.-smoothstep(.135,.18,gallery);
+  float cut=mix(.63,1.,joined)*(1.-.52*satin);
   vec3 normal=normalize(n+outward*(.94*bevel+.055*exp(-31.*d))*cut);
   vec3 ray=reflect(V,normal);
   float facing=abs(dot(normal,V));
@@ -136,7 +155,7 @@ void main(){
   float travelDepth=plinth.x*(side?.087:mix(.167,.133,signature));
   vec2 shift=(refracted.xy-V.xy)*travelDepth/max(.46,abs(refracted.z));
   vec2 bend=shift*metric;
-  vec2 dispersion=(.057+.21*bevel+.064*signature)*bend;
+  vec2 dispersion=(.057+.21*bevel+.064*signature)*bend*(1.-.72*satin);
   vec3 transmitted=splitRay(uv+bend,dispersion);
   vec3 secondary=splitRay(uv-.77*bend,-dispersion*1.4);
   float prism=pow(1.-facing,1.9);
@@ -144,21 +163,28 @@ void main(){
   float gleam=.54+.33*cos(17.*ray.x-2.*ray.y)+.13*cos(7.*ray.z+5.*model.x);
   vec3 edgeColor=mix(vec3(.86,.94,1.),.35+tint*.93,.27+.43*prism);
   vec3 clear=transmitted*mix(vec3(.89,.956,.989),vec3(.66,.769,.9),wallLight);
-  clear*=1.-.37*bevel;
+  clear*=1.-mix(.37,.045,satin)*bevel;
   clear+=secondary*(.016+.079*wallLight+.048*bevel);
   float solid=smoothstep(.107,.143,gallery)*(1.-smoothstep(.65,.695,gallery));
   if(solid>0.) clear=mix(clear,glassInterior(model,refracted,uv,metric,clear),solid);
   clear+=lamp*(.077+fresnel*.62+wallLight*.193)+internal*(.033+wallLight*.093);
-  clear*=1.-.15*wallLight;
+  clear*=1.-mix(.15,.02,satin)*wallLight;
   clear+=vec3(.006,.013,.021)+edgeColor*prism*.138;
   // A secondary internal reflection just inside the cut edge. Filter the
   // narrow light bands so they stay intact while moving through a pixel.
   float lip=gauss((d-.0018)/(.0013+feather));
   float glint=gauss((d-.0108)/(.0009+feather));
   float black=gauss((d-.0061)/(.0018+feather));
-  clear*=1.-.57*black;
-  clear+=edgeColor*((.42+.79*gleam)*lip+(.16+.39*gleam)*glint);
-  clear+=edgeColor*.14*gauss((d-.021)/(.001+feather));
+  vec3 polished=clear*(1.-.57*black);
+  polished+=edgeColor*((.42+.79*gleam)*lip+(.16+.39*gleam)*glint);
+  polished+=edgeColor*.14*gauss((d-.021)/(.001+feather));
+  // One soft reflection across each moving cut, quieter at internal joins.
+  float seam=side ? (wall<4?1.:0.) : 1.-smoothstep(.0,.005,seamDistance-d);
+  float sheen=(.15+.22*gleam)*gauss((d-.0015)/(.0027+feather))+.065*gauss(d/.012);
+  vec3 pearl=vec3(.81,.91,1.);
+  vec3 softEdge=mix(clear,texture(world,uv).rgb+.095*pearl,wallLight*.62);
+  softEdge+=pearl*sheen*(1.-.56*seam);
+  clear=mix(polished,softEdge,satin);
   vec4 art=habitats(gallery,model);
   vec3 c=clear;
   if(dot(art,vec4(1.))>.001){

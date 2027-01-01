@@ -1,3 +1,4 @@
+import gather from "./gather.glsl?raw";
 import type { Exhibit } from "../catalog";
 import { createSurface, type Shader } from "./gpu";
 import { createImprints } from "./imprints";
@@ -25,7 +26,7 @@ import glowFragment from "./glow.frag?raw";
 import waterFragment from "./glassPool.frag?raw";
 
 export type Frame = {
-  glassExit?:number; dolly?: number; category: number; sectionBlend: number; scenery: number;
+  orbitEntry?:number; glassExit?:number; dolly?: number; category: number; sectionBlend: number; scenery: number;
   progress: number; opening: number; gallery: number; reveal: number; selected?: string; reel?: HTMLVideoElement;
   leaving?: { list: Exhibit[]; track: number; category: number };
   list: Exhibit[]; time: number; direction: number; track: number; flow: number;
@@ -51,7 +52,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
   const projection = createReel(gpu,textures,space,scans.field,grain,scene);
   const dispose = () => { projection.dispose(); imprints.dispose(); scans.dispose(); gl.deleteTexture(grain); textures.dispose(); gpu.dispose(); };
   const sky = gpu.program(quad, atmosphereFragment);
-  const cloud = gpu.program(samples, splat, space);
+  const cloud = gpu.program(gather+samples, splat, space);
   const canopy = gpu.program(canopyVertex,splat,space);
   const rays = gpu.program(rayVertices, rayFragment, pointField);
   const signals = gpu.program(signalVertex, signalFragment, pointField);
@@ -180,6 +181,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     cloud.set("pixelScale",Math.sqrt(sampleStep * canvas.width * canvas.height / 960000));
     cloud.set("change",blend);
     cloud.set("dolly",dolly);
+    cloud.set("gather",frame.orbitEntry ?? 0);
     cloud.set("arrivalPath",frame.gallery);
     cloud.set("course",Math.sign(to-from));
     cloud.int("landscape",from);

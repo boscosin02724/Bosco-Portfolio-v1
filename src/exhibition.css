@@ -103,8 +103,8 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
 }
 .opening-readout[aria-hidden=true] {opacity:0;visibility:hidden}
 .load-percent {
-  position:absolute;left:50%;top:calc(47% + var(--glass-radius,10vmin) + clamp(20px,4.4vh,56px));
-  transform:translate(-50%,-50%);opacity:var(--disc-ink,1);
+  position:absolute;left:50%;top:calc(47% + var(--logo-half,4vmin) + clamp(20px,4.4vh,56px));
+  transform:translate(-50%,-50%);opacity:var(--progress-ink,1);
   font:400 clamp(12px,1.7vmin,19px)/1 var(--mono);letter-spacing:.035em;
   font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #06060c;
 }
@@ -224,7 +224,7 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
   .step-prev:hover svg {transform:translateX(-4px)}
   .enter-projects:hover svg {transform:translateY(4px)}
   .view-piece:hover::after {transform:scaleX(.32)}
-  .collection-grid a:hover img {transform:scale(1.04)}
+  .collection-grid a:hover .index-glass img {transform:scale(1.04)}
 }
 @media(max-width:900px) {
   .frame-count {gap:7px}
@@ -407,7 +407,7 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
     linear-gradient(115deg,#d7faff12,transparent 42%);
   box-shadow:inset 0 1px 2px #ffffff7a,inset 0 -2px 4px #badbff36,inset 0 0 14px #d8f9ff24;
 }
-.collection-grid a:is(:hover,:focus-visible) .index-glass {box-shadow:0 0 24px #71c1ff29,inset 0 0 5px #cefffcf0}
+.collection-grid:not([data-view=Grid]) a:is(:hover,:focus-visible) .index-glass {box-shadow:0 0 24px #71c1ff29,inset 0 0 5px #cefffcf0}
 .collection-grid img {height:100%;width:100%;object-fit:cover;border-radius:5px}
 .collection-grid span {
   display:block;font-size:clamp(13px,1vw,18px);letter-spacing:-.012em;margin-top:12px;
@@ -428,7 +428,7 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
 .collection-grid[data-view=List] .index-glass {aspect-ratio:16/9}
 .collection-grid[data-view=List] span {margin:0}
 @media(prefers-reduced-motion:no-preference){
-  .collection-grid a {animation:index-enter .48s var(--ease-out) backwards}
+  .collection-grid:not([data-restored=true]) a {animation:index-enter .48s var(--ease-out) backwards}
   .collection-grid a:nth-child(2) {animation-delay:.04s}
   .collection-grid a:nth-child(3) {animation-delay:.08s}
   .collection-grid a:nth-child(n+4) {animation-delay:.12s}
@@ -545,8 +545,8 @@ body:has(dialog.panel-projects[open]) .exhibition .folio-nav {visibility:hidden}
 .panel-projects .folio-menu {position:absolute;right:var(--inset);text-align:right;background:#060914f5;padding:14px}
 .panel-projects {--ice:#bedaff}
 .panel-projects .panel-inner {padding-top:calc(84px + env(safe-area-inset-top))}
-.panel-projects header {margin:0}
-.panel-projects h2 {margin:0 0 0 -.04em;font-size:clamp(68px,8vw,135px)}
+.panel-projects header {margin:0;padding:clamp(10px,2.8svh,38px) 0 clamp(8px,2svh,28px)}
+.panel-projects h2 {margin:0 0 0 -.04em;font-size:clamp(76px,10.8vw,175px)}
 .panel-projects .index-controls {margin:26px 0 32px;display:flex;justify-content:space-between;gap:18px;font-size:13px}
 .index-controls>[role] {display:flex;gap:20px}
 .index-controls>[role]>div:last-child {display:flex;gap:18px;flex-wrap:wrap}
@@ -557,23 +557,35 @@ body:has(dialog.panel-projects[open]) .exhibition .folio-nav {visibility:hidden}
   margin-inline:calc(-1 * var(--inset));border-top:var(--line);
 }
 .collection-grid[data-view=Grid] a {
-  display:grid;grid-template-rows:auto 1fr auto;gap:14px;padding:5%;
-  border-right:var(--line);border-bottom:var(--line);background:#02040ab8;
+  container-type:inline-size;display:grid;grid-template-rows:auto 1fr auto;gap:clamp(9px,1vw,18px);padding:4.5% 4% 5%;
+  border-right:var(--line);border-bottom:var(--line);background:#01030ad4;
   transition:background-color .4s;
 }
 .collection-grid[data-view=Grid] a:is(:hover,:focus-visible) {background-color:color-mix(in srgb,rgb(var(--tint)) 33%,#02040b)}
 .collection-grid[data-view=Grid] .index-glass {
-  width:78%;aspect-ratio:1;place-self:center;padding:0;border-radius:0;box-shadow:none;
+  width:91%;height:76cqi;aspect-ratio:auto;place-self:center;
+  padding:0;border-radius:0;box-shadow:none;background:none;overflow:visible;
 }
+.collection-grid[data-view=Grid] .index-glass img {object-fit:contain}
+.collection-grid[data-view=Grid] .index-glass[data-square=true] {width:76%;overflow:hidden}
+.collection-grid[data-view=Grid] .index-glass[data-square=true] img {object-fit:cover}
 .collection-grid[data-view=Grid] .index-glass:before,.collection-grid[data-view=Grid] .index-glass:after {display:none}
 .collection-grid[data-view=Grid] img {border-radius:0}
 .print-heading,.print-notes {display:flex;justify-content:space-between;align-items:center;gap:8px}
-.print-heading {min-height:34px}
-.print-heading strong {font:500 clamp(13px,1.15vw,23px)/1 var(--font-sans);letter-spacing:-.045em;max-width:47%}
-.print-heading img.print-logo {width:34%;height:clamp(24px,2.1vw,38px);object-fit:contain;object-position:left;filter:brightness(0) invert(1)}
-.print-heading small,.print-notes {font:400 clamp(10px,.76vw,15px)/1.25 var(--mono);text-transform:uppercase}
-.print-heading small {text-align:right;text-wrap:balance;max-width:58%;color:#ecf1ff}
-.print-notes b {font-weight:400;border:1px solid #ffffff38;border-radius:20px;padding:4px 8px}
+.print-heading {min-height:max(22px,8cqi)}
+.print-heading strong {font:500 clamp(11px,3.9cqi,17px)/1.06 var(--font-sans);letter-spacing:-.04em;max-width:40%}
+.print-heading img.print-logo {
+  width:17%;height:clamp(15px,5.4cqi,26px);object-fit:contain;object-position:left;
+  filter:brightness(0) invert(1);
+}
+.print-heading img[alt="M+ Gala"] {width:10%}
+.print-heading img[alt="Tiffany & Co."] {width:22%}
+.print-heading small,.print-notes {font:400 clamp(9px,2.95cqi,13px)/1.18 var(--mono);text-transform:uppercase}
+.print-heading small {text-align:right;text-wrap:balance;max-width:61%;color:#ecf1ff}
+.print-notes {min-height:max(20px,6cqi)}
+.print-notes div {display:flex;flex-wrap:wrap;gap:3px}
+.print-notes b {font-weight:400;border:1px solid #ffffff30;border-radius:20px;padding:.36em .65em}
+.print-notes b+b {background:#ffffff18;border-color:transparent}
 .print-notes small {font:inherit;white-space:nowrap}
 @media(min-width:1650px){.collection-grid[data-view=Grid]{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:1100px){.collection-grid[data-view=Grid]{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -585,11 +597,14 @@ body:has(dialog.panel-projects[open]) .exhibition .folio-nav {visibility:hidden}
 @media(max-width:720px){
   .collection-grid[data-view=Grid]{grid-template-columns:repeat(2,minmax(0,1fr))}
   .print-heading small,.print-notes {font-size:9px}
-  .print-heading {flex-direction:column;align-items:flex-start;gap:7px;min-height:58px;justify-content:start}
+  .print-heading {flex-direction:column;align-items:flex-start;gap:6px;min-height:46px;justify-content:start}
   .print-heading small,.print-heading strong {max-width:100%;text-align:left}
-  .print-heading img.print-logo {width:54%;height:21px}
+  .print-heading img.print-logo {width:30%;height:15px}
   .print-notes b {padding:3px 5px}
-  .collection-grid[data-view=Grid] .index-glass {width:93%}
+  .collection-grid[data-view=Grid] .index-glass {width:96%}
+  .panel-projects header {padding:12px 0}
+  .print-notes {gap:3px;font-size:8px}
+  .print-heading img[alt="M+ Gala"] {width:24px}
   .index-controls>[role]>div:first-child {display:none}
   .panel-projects .index-controls {font-size:12px;margin:16px 0 20px}
 }

@@ -2,20 +2,6 @@ float bell(float x, float spread) {
   return exp(-squared(x/spread));
 }
 
-// Signed distance to the logo. The normal is the direction of the closest cut.
-float etching(vec2 p, out vec2 normal) {
-  float d=1., s=1.;
-  vec2 nearest=vec2(0.);
-  for(int i=0;i<cut.length();i++){
-    vec2 a=cut[i].xy,b=cut[i].zw,e=b-a,q=p-a;
-    vec2 v=q-e*clamp(dot(q,e)/dot(e,e),0.,1.);
-    if(dot(v,v)<d){ d=dot(v,v); nearest=v; }
-    if((a.y>p.y)!=(b.y>p.y) && q.x<e.x*q.y/e.y)s=-s;
-  }
-  normal=nearest*s*inversesqrt(max(d,1e-9));
-  return s*sqrt(d);
-}
-
 // Mirrored folds recede towards the horizon. Filter the converging filaments
 // into a soft wash before they become finer than a pixel.
 vec3 folds(vec2 q) {
@@ -49,28 +35,30 @@ vec3 folds(vec2 q) {
   return mix(ink,vec3(.61,.72,1.),alpha);
 }
 
-// Premultiplied clear glass. Only the polished perimeter and the etched
-// logo return appreciable light. The surface never changes curvature at rest.
-vec4 clearGlass(vec2 p,float d,float aa){
-  vec3 ice=vec3(.80,.88,1.);
-  vec2 light=vec2(cos(time*.44-2.45),sin(time*.44-2.45));
-  float angle=dot(p,light);
-  float glint=pow(clamp(abs(angle),0.,1.),6.);
-  float reflection=.021+.024*bell(angle+.59,.53);
-  float edge=(.23+.48*glint)*bell(d-.44,.74)+(.04+.11*glint)*bell(d-2.1,1.4);
-  float halo=.052*glint*bell(d,5.);
-  float face=smoothstep(-.65,.65,d);
-  float alpha=face*.09+edge+halo;
-  vec3 color=ice*(face*reflection+edge+halo);
-  if(dot(p,p)<.28){
-    vec2 normal;
-    float dist=etching(p,normal);
-    float frost=1.-smoothstep(-aa,aa,dist);
-    float sweep=bell(angle+.37*cos(1.43*time),.23);
-    float line=(.5+.5*dot(light,normal))*bell(dist,.007+aa*.6);
-    float mark=(frost*(.14+.105*sweep)+.065*line)*(1.-smoothstep(.095,.36,opening));
-    color+=ice*mark;
-    alpha+=mark;
+// Evaluate the moving profile in screen pixels so even the oblique cuts
+// retain a fine polished edge while the pane changes aspect ratio.
+float logoDistance(vec2 sheetUV,vec2 grad,float morph,out vec2 normal) {
+  float best=1e10, side=1.;
+  vec2 nearest=vec2(0.);
+  for(int i=0;i<cut.length();i++){
+    vec4 edge=mix(cut[i],joined[i],morph);
+    // Keep the opposing tips apart until the four quadrants meet.
+    vec2 offset=quadrant[i]*.026*(4.*morph*(1.-morph));
+    edge+=offset.xyxy;
+    vec2 e=(edge.zw-edge.xy)/grad;
+    vec2 q=(sheetUV-edge.xy)/grad;
+    vec2 v=q-e*clamp(dot(q,e)/max(dot(e,e),1e-8),0.,1.);
+    if(dot(v,v)<best){ best=dot(v,v); nearest=v; }
+    if((edge.y>sheetUV.y)!=(edge.w>sheetUV.y) && q.x<e.x*q.y/e.y)side=-side;
   }
-  return vec4(color,min(1.,alpha));
+  normal=nearest*side*inversesqrt(max(best,1e-8));
+  return -side*sqrt(best);
+}
+
+vec4 frostedMark(vec2 local,float d,vec2 normal){
+  vec2 light=vec2(cos(time*.44-2.45),sin(time*.44-2.45));
+  float sweep=bell(dot(local-.5,light)+.43*cos(1.43*time),.29);
+  float glint=(.5+.5*dot(light,normal))*bell(d-.38,.78);
+  float alpha=smoothstep(-.64,.64,d)*(.36+.28*sweep+.27*glint);
+  return vec4(vec3(.82,.89,1.)*alpha,alpha);
 }

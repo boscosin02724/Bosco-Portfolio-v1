@@ -7,6 +7,8 @@ import { groups, collection, number, filmFor, rows, posterFor, linkTo } from "./
 import { openProject } from "./openProject";
 import { IndexAtmosphere } from "./IndexAtmosphere";
 
+// Square crops for photographic details, original framing for designed covers.
+const squareCovers = new Set(["bosideng-50th-anniversary-exhibition","buccellati-hj-vip-dinner","photographic-art"]);
 const views = { Masonry:LayoutDashboard, Grid:Grid2x2, List };
 type View=keyof typeof views;
 
@@ -16,10 +18,9 @@ type PanelProps = {
   moveGlass: (exit:number, opaque:boolean) => void;
   initial: number;
   close: () => void;
-  pick: (slug: string) => void;
 };
 
-export function GalleryPanel({ panel, initial, close, pick, moveGlass }: PanelProps) {
+export function GalleryPanel({ panel, initial, close, moveGlass }: PanelProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const reversing = useRef<boolean | null>(null);
   const back = () => {
@@ -27,9 +28,10 @@ export function GalleryPanel({ panel, initial, close, pick, moveGlass }: PanelPr
     else close();
   };
   const reel = useRef<HTMLVideoElement>(null);
-  const [filter, choose] = useState(initial);
+  const [saved] = useState(()=>panel==="projects" ? history.state?.works : undefined);
+  const [filter, choose] = useState<number>(saved?.filter ?? initial);
   const [failed, setFailed] = useState(false);
-  const [view, setView] = useState<View>("Grid");
+  const [view, setView] = useState<View>(saved?.view ?? "Grid");
   const items = rows[filter];
   const resetIndex = () => {
     choose(0);
@@ -38,24 +40,20 @@ export function GalleryPanel({ panel, initial, close, pick, moveGlass }: PanelPr
   useLayoutEffect(() => {
     const modal = dialog.current!;
     modal.showModal();
+    if (saved) modal.scrollTop=saved.scroll;
     if (panel === "reel") void reel.current?.play().catch(() => {});
     return () => {
       modal.close();
     };
-  }, [panel, close]);
+  }, [panel, close, saved]);
   return createPortal(
     <dialog ref={dialog} className={"studio-dialog panel-" + panel}
       data-lenis-prevent aria-label={panel === "projects" ? "Project index" : "Showreel"}
       onCancel={e => { e.preventDefault(); back(); }}
       onClick={e => { if (e.target === e.currentTarget) back(); }}>
       {panel==="projects" && <>
-        <IndexAtmosphere reversing={reversing} finish={close} moveGlass={moveGlass}/>
-        <div onClick={e=>{
-          if(!e.metaKey && !e.ctrlKey && (e.target as Element).closest('a[href="/#index"]')){
-            e.preventDefault();
-            resetIndex();
-          }
-        }}><CaseNav choose={resetIndex}/></div>
+        <IndexAtmosphere restored={!!saved} reversing={reversing} finish={close} moveGlass={moveGlass}/>
+        <div><CaseNav choose={resetIndex}/></div>
       </>}
       <div className="panel-inner">
         {panel==="projects" && <button className="panel-close" onClick={back}><ArrowLeft size={16}/>Back</button>}
@@ -80,15 +78,15 @@ export function GalleryPanel({ panel, initial, close, pick, moveGlass }: PanelPr
               })}</div>
             </div>
           </div>
-          <div key={view+filter} className="collection-grid" data-view={view}>
+          <div key={view+filter} className="collection-grid" data-restored={!!saved && filter===(saved.filter ?? initial) && view===(saved.view ?? "Grid")} data-view={view}>
             {items.map(p => {
               const mark=brands[p.slug];
               const year="year" in p ? p.year : filmFor(p.slug)?.year;
               return <a key={p.slug} style={{"--tint":p.accent} as React.CSSProperties} href={linkTo(p)} aria-label={p.title+", "+p.subtitle} onClick={e => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-              close();
+              const works={filter,view,scroll:dialog.current?.scrollTop ?? 0};
+              history.replaceState({works},"",location.pathname+location.search+"#index");
               if (!p.external) {
-                pick(p.slug);
                 openProject(e);
               }
             }}>
@@ -96,9 +94,9 @@ export function GalleryPanel({ panel, initial, close, pick, moveGlass }: PanelPr
                 {mark && !mark.matte ? <img className="print-logo" src={"/brands/"+mark.file} alt={p.title}/> : <strong>{p.title}</strong>}
                 <small>{p.subtitle}</small>
               </div>}
-              <div className="index-glass"><img src={posterFor(p)} loading="lazy" decoding="async" alt=""/></div>
+              <div className="index-glass" data-square={squareCovers.has(p.slug)}><img src={posterFor(p)} loading="lazy" decoding="async" alt=""/></div>
               {view==="Grid" ? <div className="print-notes">
-                <b>{p.discipline}</b><small>{year && year!=="—" ? year : "[ "+number(collection.indexOf(p))+" ]"}</small>
+                <div>{p.discipline.split(" / ").map(tag=><b key={tag}>{tag}</b>)}</div><small>{year && year!=="—" ? year : "[ "+number(collection.indexOf(p))+" ]"}</small>
               </div> : <span>{p.title}<i aria-hidden="true">•</i><small>{p.subtitle}</small></span>}
             </a>})}
           </div>

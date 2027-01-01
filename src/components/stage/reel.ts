@@ -1,3 +1,4 @@
+import gather from "./gather.glsl?raw";
 import type { Shader, Surface } from "./gpu";
 import type { Frame } from "./renderer";
 import type { createTextures } from "./textures";
@@ -26,7 +27,7 @@ import meadow from "./meadow.vert?raw";
 import botany from "./pollen.glsl?raw";
 import pollen from "./pollen.frag?raw";
 
-import { openingDiameter, openingSurface } from "./loadingFlow";
+import { openingLogoSize, openingSurface } from "./loadingFlow";
 import { landscape, portrait, type Sheet } from "./panes";
 
 const lakeURL=new URL("../../media/alien-lake.png",import.meta.url).href;
@@ -49,7 +50,7 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
   ] as const;
   // Each triangle has three bevelled struts with six strips of two triangles.
   const vertices=[40*24*6,20*3*6*6,80*3*6*6];
-  const valley = gpu.program(botany+"\n"+prairie,pollen,highland);
+  const valley = gpu.program(botany+"\n"+gather+prairie,pollen,highland);
   const returns = gpu.program(botany+"\n"+echo,pollen,filmMap);
   const dust = gpu.program(botany+"\n"+volume,pollen,filmMap);
   const grasses = gpu.program(botany+"\n"+meadow,pollen);
@@ -97,11 +98,18 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
     const driftX = frame.x + .112*Math.sin(time*.44);
     const driftY = frame.y + .093*Math.sin(time*.57);
     let imageRatio=16/9, image=grain;
+    const entry=(frame.orbitEntry ?? 0)*Math.max(0,1-gallery/.018);
+    const advance=Math.min(1,entry/.7);
+    const dive=.077*advance*(1.5-.5*advance*advance);
     const setup = (p: Shader) => {
       configure(p);
-      p.set("opening",opening);
-      if(opening<1 && (p===glass || p===grains))p.set("initialSpan",openingDiameter(aspect,1));
-      p.set("gallery",p===glass || p===grains ? assembly : gallery);
+      p.set("opening",p===silver ? Math.max(0,opening-1.68*entry) : opening);
+      if(opening<1 && (p===glass || p===grains))p.set("initialSpan",openingLogoSize(aspect,1));
+      // Move only the landscape camera, leaving the film and logo on
+      // their own clocks so the scroll assembly never starts on departure.
+      const ground=p===valley || p===stream || p===silver || p===atmosphere;
+      p.set("gallery",ground ? gallery+dive : p===glass || p===grains ? assembly : gallery);
+      if(p===valley || p===stream || p===atmosphere)p.set("gather",entry);
       p.set("crossing",gallery);
       p.set("loadFraction",progress);
       p.set("mediaAspect",imageRatio);

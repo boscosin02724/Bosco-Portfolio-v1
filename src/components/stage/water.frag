@@ -2,6 +2,7 @@ uniform sampler2D reflection;
 uniform sampler2D grain;
 uniform float opening;
 uniform float gallery;
+uniform float gather;
 uniform vec4 splash[7];
 in vec2 atlas;
 uniform vec2 viewport;
@@ -49,7 +50,7 @@ void main(){
   vec2 uv=gl_FragCoord.xy/viewport;
   vec2 screen=vec2(uv.x,1.-uv.y);
   vec2 q=atlas;
-  float alpha=smoothstep(.015,.77,opening)*smoothstep(.511,.536,q.y)*(1.-smoothstep(.041,.145,gallery));
+  float alpha=(1.-smoothstep(.32,.68,gather))*smoothstep(.015,.77,opening)*smoothstep(.511,.536,q.y)*(1.-smoothstep(.041,.145,gallery));
   if(alpha<.001)discard;
   vec3 land=soil(q);
   // Retain a shaded bed behind the roots while the camera passes them.

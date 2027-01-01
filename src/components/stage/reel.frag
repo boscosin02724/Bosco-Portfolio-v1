@@ -72,23 +72,20 @@ void main() {
   bool mainFace=depth<.2;
   float corner=max(distanceToEdge.x,distanceToEdge.y);
   float join=ridge(length(distanceToEdge)*.72);
-  vec4 lens=vec4(0.);
-  float filmLight=smoothstep(.13,.53,opening);
-  if(opening<.68){
-    // One continuous silhouette from a true circle through a rounded window
-    // to the final square-cut pane. Compute the radius in screen pixels.
-    float roundness=1.-smoothstep(.065,.55+depth*.13,opening);
-    float radius=roundness*.5/max(grad.x,grad.y);
-    vec2 q=max(vec2(radius)-distanceToEdge,vec2(0.));
-    if(length(q)>.001){
-      d=radius-length(q);
-      n=sign(sheet-.5)*normalize(q);
-    }
-    join*=1.-roundness;
-    if(mainFace && opening<.53){
-      lens=clearGlass(2.*sheet-1.,d,2.*max(grad.x,grad.y));
-      if(opening<=.13){result=lens;return;}
-    }
+  vec4 mark=vec4(0.);
+  float filmLight=smoothstep(.035,.48,opening);
+  if(mainFace && opening<.48){
+    float morph=smoothstep(.01,.43,opening);
+    vec2 normal;
+    float profile=logoDistance(sheet,grad,morph,normal);
+    // Seal the four interior joins as the last gaps close. The film
+    // stays in one projection, so no image jumps when the cuts meet.
+    float seal=smoothstep(.39,.48,opening);
+    d=mix(profile,d,seal);
+    n=mix(normal,n,seal);
+    join*=morph;
+    mark=frostedMark(sheet,d,n);
+    if(opening<=.035){result=mark;return;}
   }
   if(d< -7.)discard;
   float glass=smoothstep(-.52,.56,d);
@@ -150,9 +147,11 @@ void main() {
   float caustic=(.32+.63*hot+.37*touch)*(1.-.56*focus);
   c+=pearl*(highlight+.046*touch+.023*pow(length(sheet-.5),2.));
   c+=wall*(.074+.31*hot+.24*touch)*pearl;
-  c+=pearl*caustic*ridge((d-.23)*1.91);
-  c*=1.-.56*ridge((d-1.21)*1.86);
-  c+=pearl*.112*ridge((d-2.12)*2.3);
+  float soften=smoothstep(.01,.055,gallery);
+  join*=1.-.65*soften;
+  c+=pearl*caustic*(1.-.55*soften)*ridge((d-.23)*1.91);
+  c*=1.-mix(.56,.055,soften)*ridge((d-1.21)*1.86);
+  c+=pearl*.112*(1.-soften)*ridge((d-2.12)*2.3);
   c+=vec3(.88,.93,1.)*join;
   c+=noise*(.016+.15*matte);
   float transmit=mix(mainFace ? .922 : mix(.725,.89,exposure),.978,focus);
@@ -160,5 +159,5 @@ void main() {
   float alpha=(1.-smoothstep(.16,.97,glassExit))*emerge*(1.-smoothstep(.39,.93,assembly()));
   float density=glass*mix(transmit,1.,wall)*(1.-foot*blades*.86);
   vec3 halo=pearl*(.076*wall*caustic+.55*join);
-  result=mix(lens,vec4((c*density+halo*(1.-glass))*alpha,density*alpha),filmLight);
+  result=mix(mark,vec4((c*density+halo*(1.-glass))*alpha,density*alpha),filmLight);
 }

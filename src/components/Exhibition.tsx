@@ -172,16 +172,17 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   },[blocked,step,changeSection,jump]);
 
   const choose = useCallback(() => setPanel("projects"),[]);
-  const pick = (slug: string) => {
-    const target=featuredIndex(slug);
-    if(target>=0) select(GALLERY,target);
-  };
   const navigate = (e: MouseEvent) => {
     if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const anchor = (e.target as Element).closest<HTMLAnchorElement>(".folio-nav a[href]");
     if (!anchor || anchor.origin !== location.origin) return;
     const link = anchor.getAttribute("href");
-    if (link==="/#index" || link==="/#reel") {
+    if (link==="/#work") {
+      e.preventDefault();
+      setPanel(null);
+      select(GALLERY);
+      stage.current?.goToCards();
+    } else if (link==="/#index" || link==="/#reel") {
       e.preventDefault();
       setPanel(link==="/#index" ? "projects" : "reel");
     } else if (link==="/") {
@@ -250,7 +251,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
         </>}
       </div>
     </section>
-    {!expanded && panel && <GalleryPanel moveGlass={moveGlass} panel={panel} initial={0} close={close} pick={pick}/>}
+    {!expanded && panel && <GalleryPanel moveGlass={moveGlass} panel={panel} initial={0} close={close}/>}
   </main>;
 }
 

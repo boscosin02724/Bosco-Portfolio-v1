@@ -64,12 +64,13 @@ function ease(start:number,end:number,value:number){
 }
 
 type Flight = {
+  restored:boolean;
   reversing:RefObject<boolean | null>;
   finish:()=>void;
   moveGlass:(amount:number,opaque:boolean)=>void;
 };
 
-export function IndexAtmosphere({reversing,finish,moveGlass}:Flight){
+export function IndexAtmosphere({restored,reversing,finish,moveGlass}:Flight){
   const sky=useRef<HTMLCanvasElement>(null);
   useLayoutEffect(()=>{
     const canvas=sky.current!;
@@ -85,8 +86,9 @@ export function IndexAtmosphere({reversing,finish,moveGlass}:Flight){
       ty=(.5-e.clientY/innerHeight)*.065;
     };
     const start=performance.now();
-    const duration=2460;
-    let playhead=reduced?duration:0,previous=start,old=-1;
+    const handoff=1450;
+    const duration=3050;
+    let playhead=(reduced || restored)?duration:0,previous=start,old=-1;
     reversing.current=reduced?null:false;
     // One reversible clock, including the handoff to the live home renderer.
     const draw=(now:number)=>{
@@ -96,21 +98,21 @@ export function IndexAtmosphere({reversing,finish,moveGlass}:Flight){
       previous=now;
       playhead=back ? (reduced?0:Math.max(0,playhead-elapsed*1.16)) : Math.min(duration,playhead+elapsed);
       if(playhead!==old){
-        const skyLight=ease(240,915,playhead);
-        const grid=ease(1950,duration,playhead);
+        const skyLight=ease(735,handoff,playhead);
+        const grid=ease(2540,duration,playhead);
         modal.style.setProperty("--sky-light",String(skyLight));
         modal.style.setProperty("--grid-light",String(grid));
         modal.toggleAttribute("data-landed",grid===1);
         content.inert=grid<.9;
         content.style.visibility=grid===0?"hidden":"visible";
-        moveGlass(ease(0,650,playhead),skyLight===1);
+        moveGlass(Math.min(1,playhead/handoff),skyLight===1);
         old=playhead;
       }
       if(back && playhead===0){finish();return}
-      if(scene && (reduced || playhead<duration || now-last>=30)){
+      if(scene && playhead>=670 && (reduced || playhead<duration || now-last>=30)){
         last=now;
         x+=(tx-x)*.07;y+=(ty-y)*.07;
-        scene.paint(reduced?0:(now-start)*.001,ease(410,2010,playhead),x,y,reduced);
+        scene.paint(reduced?0:(now-start)*.001,ease(1290,2610,playhead),x,y,reduced);
       }
       if(!reduced || (scene && !scene.loaded() && now-start<5000))frame=requestAnimationFrame(draw);
     };
@@ -127,6 +129,6 @@ export function IndexAtmosphere({reversing,finish,moveGlass}:Flight){
       scene?.dispose();
       moveGlass(0,false);
     };
-  },[reversing,finish,moveGlass]);
+  },[restored,reversing,finish,moveGlass]);
   return <div className="index-sky" aria-hidden="true"><canvas ref={sky}/></div>;
 }

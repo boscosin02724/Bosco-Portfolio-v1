@@ -12,6 +12,7 @@ uniform vec4 north;
 uniform vec4 south;
 
 float develop() {
+  if(depth<.2)return smoothstep(.01,.70,opening);
   return smoothstep(.16+.19*depth,.76+.24*depth,opening);
 }
 float assembly() {
@@ -40,8 +41,7 @@ vec3 paneAt(vec2 local,float face) {
   float z=1.178+.025*depth+dot(pivot+pos,drift*vec2(.008,.006))
           +dot(d,vec2(aspect*sin(yaw),sin(tilt)))*.52;
   if(opening<1.){
-    // Every sheet initially occupies the same physical disc. The rear ones
-    // unfold a little later, rotating about their own centres as they separate.
+    // The mark becomes the front pane. Rear panes unfold from behind it.
     float a=develop();
     float unfold=4.*a*(1.-a);
     vec2 seed=(local-.5)*vec2(1./aspect,1.)*initialSpan;

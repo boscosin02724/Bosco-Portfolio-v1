@@ -1,4 +1,4 @@
-import { openingDiameter } from "./loadingFlow";
+import { openingLogoSize } from "./loadingFlow";
 import type { Exhibit } from "../catalog";
 import { createRenderer, wrap, type Frame } from "./renderer";
 
@@ -93,9 +93,9 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     }
     if (percentage===100) {
       completion+=dt;
-      // Opening drives both the round lens and the fan of film panes.
+      // Opening drives both the logo contours and the fan of film panes.
       frame.opening=Math.max(0,Math.min(1,(completion-.085)/(openingDuration-.085)));
-      readout.style.setProperty("--disc-ink",String(1-ramp(.1,.39,completion)));
+      readout.style.setProperty("--progress-ink",String(1-ramp(.1,.33,completion)));
     }
     if (completion>=openingDuration) finish();
   }
@@ -123,7 +123,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   };
   const resize = () => {
     try {
-      if(waiting)readout.style.setProperty("--glass-radius",openingDiameter(host.clientWidth,host.clientHeight)/2+"px");
+      if(waiting)readout.style.setProperty("--logo-half",openingLogoSize(host.clientWidth,host.clientHeight)/2+"px");
       gpu?.resize(host.clientWidth, host.clientHeight, quality);
       wake();
     } catch (error) { fallback(error); }
@@ -227,7 +227,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     // Selection changes as soon as the gesture commits. The last video
     // frames are still visible until the glass stops carrying the film.
     // Let the film run inside the changing silhouette before enabling the controls.
-    const showFilm=p<.19 && (!waiting || frame.opening>.2);
+    const showFilm=p<.19 && (!waiting || frame.opening>.01);
     if(projecting!==showFilm) {
       projecting=showFilm;
       onFilm(projecting);
@@ -265,7 +265,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       }
       // Consume sustained frame pressure only. Ignore shader warm-up,
       // switching tabs and a single decoding spike on an image load.
-      if (!still && start && now - start > 1600 && delta < 110) {
+      if (!waiting && !still && start && now - start > 1600 && delta < 110) {
         elapsed += delta;
         if (++samples === 60) {
           const mean = elapsed / samples;
@@ -345,8 +345,17 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       }
       wake();
     },
-    clearGlass(amount:number) {
-      if(frame.glassExit===amount)return;
+    goToCards() {
+      preview=undefined;
+      target=frame.gallery=1;
+      flight=1;
+      travelTime=0;
+      wake();
+    },
+    clearGlass(entry:number) {
+      if(frame.orbitEntry===entry)return;
+      frame.orbitEntry=entry;
+      const amount=ramp(0,.36,entry);
       frame.glassExit=amount;
       ink("--stage-ui",1-ramp(0,.53,amount));
       wake();

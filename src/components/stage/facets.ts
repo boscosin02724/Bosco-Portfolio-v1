@@ -1,46 +1,49 @@
+import artwork from "./BS-17A2.svg?raw";
+
 type XY = [number, number];
 export type Facet = [XY, XY, XY, XY];
 
-// BS-10.svg, clockwise from the top left of each piece (opposite
-// corner for the rotated pair). Fit the artwork, not its page margins.
-function fit(x:number,y:number):XY {
-  const scale=480/383.81;
-  return [240+(x-236.335)*scale,240+(y-250.535)*scale];
+// Sample each closed subpath independently. Subdivide only curved runs
+// and corners, keeping long straight edges cheap for the refraction pass.
+function flatten(d:string):XY[] {
+  const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+  path.setAttribute("d",d);
+  const point=(s:number):XY=>{
+    const p=path.getPointAtLength(s);
+    return [p.x/2,p.y/2];
+  };
+  const loop:XY[]=[];
+  function trace(a:number,b:number,p:XY,q:XY){
+    const m=(a+b)/2,r=point(m);
+    const dx=q[0]-p[0],dy=q[1]-p[1];
+    const error=Math.abs(dx*(r[1]-p[1])-dy*(r[0]-p[0]));
+    if(b-a>1 && (b-a>90 || error>.19*Math.hypot(dx,dy))){
+      trace(a,m,p,r);
+      trace(m,b,r,q);
+    } else loop.push(p);
+  }
+  const length=path.getTotalLength();
+  trace(0,length,point(0),point(0));
+  // Drop redundant subdivisions along straight edges.
+  return loop.filter(([x,y],i)=>{
+    const [a,b]=loop[(i+loop.length-1)%loop.length], [c,d]=loop[(i+1)%loop.length];
+    return Math.abs((x-a)*(d-b)-(y-b)*(c-a))>.002*Math.hypot(c-a,d-b);
+  });
 }
-const east=[fit(293.91,167.71),fit(373.87,167.71),fit(428.24,221.87),
-  fit(428.24,291.95),fit(306.70,291.95),fit(293.91,279.21)];
-const top=[fit(44.43,59.40),fit(159.57,59.40),fit(268.32,167.71),fit(268.32,253.72),
-  fit(197.95,183.64),fit(98.80,183.64),fit(44.43,129.48)];
-const west=[fit(178.76,333.36),fit(98.80,333.36),fit(44.43,279.21),
-  fit(44.43,209.12),fit(165.97,209.12),fit(178.76,221.87)];
-const bottom=[fit(428.24,441.67),fit(313.10,441.67),fit(204.35,333.36),fit(204.35,247.35),
-  fit(274.72,317.43),fit(373.87,317.43),fit(428.24,371.59)];
-export const profiles=[east,top,west,bottom];
+const source=new DOMParser().parseFromString(artwork,"image/svg+xml");
+// BS-17A2 has four separate solids, all wound clockwise in SVG space.
+export const profiles=["part0","part1","part2","part3"].map(id=>
+  flatten(source.getElementById(id)!.getAttribute("d")!)
+);
 export const segments=profiles.flatMap(loop=>loop.map((a,i)=>[a,loop[(i+1)%loop.length]]));
 
-const mid=([x,y]:XY,[u,v]:XY):XY=>[(x+u)/2,(y+v)/2];
-const turn=([a,b,c,d]:Facet):Facet=>[c,d,a,b];
-function sideCuts([a,b,c,d,e,f]:XY[]):Facet[] {
-  return [[a,b,e,f],[b,c,d,e]];
+// Tessellate the projection into the reel's nine or eleven travelling
+// panes. The joined faces and extruded walls use the actual SVG boundary.
+function pane(x:number,y:number,w=160):Facet {
+  return [[x,y],[x+w,y],[x+w,y+160],[x,y+160]];
 }
-function longCuts([a,b,c,d,e,f,g]:XY[]):Facet[] {
-  const h=mid(a,b);
-  return [[a,h,f,g],[h,b,e,f],[b,c,d,e]];
-}
-const [e1,e2]=sideCuts(east), [w1,w2]=sideCuts(west).map(turn);
-const [t1,t2,t3]=longCuts(top), [b1,b2,b3]=longCuts(bottom).map(turn);
-const u=mid(t1[0],t1[1]), v=mid(t1[3],t1[2]);
-
-// Back-to-front in film order. The wide layout has one extra cut.
-export const portraitCuts:Facet[]=[w2,e2,e1,t1,b2,b1,w1,t2,t3,b3];
-export const landscapeCuts:Facet[]=[
-  w2,e2,[t1[0],u,v,t1[3]],b2,e1,b1,w1,[u,t1[1],t1[2],v],t3,t2,b3
-];
-
-// Only the exposed edges stay polished after the cuts have fused.
-export function edgesOf(cut: Facet, cuts: Facet[]) {
-  return cut.map((q,i) => Number(!cuts.some(other => {
-    const j=other.indexOf(cut[(i+1)%4]);
-    return j>=0 && other[(j+1)%4]===q;
-  })));
-}
+export const portraitCuts=[pane(0,160),pane(320,0),pane(320,160),pane(0,0),
+  pane(320,320),pane(160,320),pane(0,320),pane(160,0),pane(160,160)];
+export const landscapeCuts=[pane(0,160),pane(320,0),pane(0,0,80),pane(320,160),
+  pane(320,320),pane(240,320,80),pane(160,320,80),pane(0,320),
+  pane(160,0),pane(80,0,80),pane(160,160)];

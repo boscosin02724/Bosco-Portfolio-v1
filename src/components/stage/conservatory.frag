@@ -1,6 +1,7 @@
 uniform sampler2D film;
 uniform sampler2D grain;
 uniform float gallery;
+uniform float gather;
 uniform float opening;
 uniform float loadFraction;
 in vec2 uv;
@@ -87,6 +88,7 @@ void main() {
     c=mix(c,woods,garden);
   }
   c*=1.-.63*smoothstep(.32,.82,radius);
+  c=mix(c,vec3(.005,.01,.026),smoothstep(.35,.79,gather));
   float sky=1.-smoothstep(.686,.864,gallery);
   result=vec4((c+.012*grainValue)*sky,sky);
 }

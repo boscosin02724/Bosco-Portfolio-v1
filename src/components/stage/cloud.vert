@@ -69,4 +69,12 @@ void main() {
   stroke=vec3(cos(angle),sin(angle),max(brush.z,.86/gl_PointSize));
   paint=vec4(color*intensity*opacity,opacity);
   gl_Position=project(p);
+  if(gather>.1){
+    float t=gatherPoint(gl_Position,seed,.1);
+    gl_PointSize=mix(gl_PointSize,1.35*ratio,t);
+    stroke.z=mix(stroke.z,1.,t);
+    vec3 ice=mix(vec3(.27,.51,1.),vec3(.92,.97,1.),grain);
+    paint.rgb=mix(paint.rgb,ice*opacity,t*.88);
+    paint*=1.-.76*t;
+  }
 }

@@ -83,4 +83,14 @@ void main(){
   alpha*=reveal*land*(1.-smoothstep(.10,.224,gallery))*(1.-.68*blur);
   radius=radius*mix(.83,1.,dive)*scale+blur*(airborne ? 14. : 6.);
   scatterField(vec3(x,y,z),radius,blur,tint*alpha,alpha,0.);
+  if(gather>.28){
+    float t=gatherPoint(gl_Position,randomAt(i+4321u),.28);
+    // Once airborne the seeds pass in front of the receding terrain.
+    gl_Position.z=mix(gl_Position.z,-.9*gl_Position.w,smoothstep(0.,.18,t));
+    gl_PointSize=mix(gl_PointSize,1.55*ratio,t);
+    focus.x*=1.-t;
+    light=mix(light,vec3(.42,.68,1.)*alpha,t);
+    light*=1.-.56*t;
+    focus.y*=1.-.68*t;
+  }
 }

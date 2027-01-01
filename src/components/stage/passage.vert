@@ -1,4 +1,4 @@
-// The path of a grain is continuous: loading disc -> polished
+// The path of a grain is continuous: unfolding logo -> polished
 // edge -> film grain -> corresponding point in the next scan.
 layout(location=0) in vec3 pointA;
 layout(location=1) in vec4 inkA;
@@ -44,8 +44,8 @@ void main() {
     vec2 uv=f<ratioX ? vec2(f/ratioX,0.) : vec2(1.,(f-ratioX)/windowRect.w);
     if(along>halfEdge) uv=1.-uv;
     // Glints follow the corresponding edges, never crossing the film centre.
-    vec2 radial=normalize(uv-.5)*vec2(1./aspect,1.);
-    vec2 start=vec2(.5,.47)+radial*initialSpan*.556;
+    vec2 radial=(uv-.5)*vec2(1./aspect,1.);
+    vec2 start=vec2(.5,.47)+radial*initialSpan;
     vec2 source=windowRect.xy+windowRect.zw*uv;
     vec3 ink=textureLod(movie,sourceUV(source),0.).rgb;
     float luma=dot(ink,vec3(.22,.68,.1));
@@ -61,7 +61,7 @@ void main() {
     pos=mix(start,rim+spray,enter)+axis2*emerge*vec2((a-.5)*.046,-.008+.034*sigma);
     float glint=pow(.5+.5*cos(14.*s+plate+time*.71),4.);
     float rest=(.005+.029*glint+.037*flair)*(.26+.74*sparkle);
-    intensity=enter*rest*smoothstep(.43,.86,opening)+emerge*flair*.033*smoothstep(.17,.37,opening);
+    intensity=enter*rest*smoothstep(.43,.86,opening)+emerge*flair*.023*smoothstep(.36,.52,opening);
     if(gallery>0.) {
       float spread=1.37-1.12*abs(s-.5);
       vec2 germ=vec2(.5+(s-.5)*1.19,.94-a*.75*spread+.09*wind.y);

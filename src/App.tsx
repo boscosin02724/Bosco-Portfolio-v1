@@ -152,7 +152,7 @@ function PortfolioApp() {
         const saved = new URL(history.state?.portfolioUrl || "/", location.origin);
         const piece = saved.searchParams.get("piece");
         const returnPath = piece && paths.includes("/projects/"+piece) ? "/projects/"+piece : current;
-        target = new URL(galleryFor(returnPath), location.origin);
+        target = saved.hash==="#index" && !(event as CustomEvent).detail.cards ? saved : new URL(galleryFor(returnPath), location.origin);
       }
       const next = paths.includes(target.pathname) ? target.pathname : "";
       if (next === current) {
@@ -167,12 +167,30 @@ function PortfolioApp() {
       current=next;
       if (!pop) {
         const portfolioUrl = requested ? history.state?.portfolioUrl || galleryFor(requested)
-          : galleryFor(next);
-        history.pushState({ portfolioUrl, project: next }, "", next || target);
+          : location.hash==="#index" ? location.href : galleryFor(next);
+        const works=history.state?.works ?? (target.hash==="#index" ? {scroll:0} : undefined);
+        history.pushState({ portfolioUrl, project: next, works }, "", next || target);
       }
       const index=(url:string)=>paths.indexOf(url);
       const panels = Array.from(root.querySelectorAll<HTMLElement>(".detail-layer"));
       const old = panels[index(previous)];
+      // A zero-duration reverse morph still paints the home rail for a frame.
+      // Replace the case and restore the modal in the same React commit.
+      if (!next && target.hash==="#index") {
+        flight?.dispose();
+        flight=undefined;
+        slide.forEach(a=>a.cancel());
+        slide=[];
+        presented="";
+        delete rail.dataset.frozen;
+        window.scrollTo({top:0,behavior:"instant"});
+        flushSync(()=>{
+          rail.dispatchEvent(new CustomEvent("portfolio:focus",{detail:requested}));
+          setActive("");
+          setLayers([]);
+        });
+        return;
+      }
       if(flight && (!next || next===flyingPath)){
         flight.reverse();
         if (!next) flushSync(()=>rail.dispatchEvent(new CustomEvent("portfolio:focus",{detail:flyingPath})));
@@ -290,7 +308,7 @@ function PortfolioApp() {
       if (!link || link.origin!==location.origin || link.pathname!=="/" || !current) return;
       e.preventDefault();
       const url = link.href;
-      void select(new CustomEvent("portfolio:select",{detail:{url}}));
+      void select(new CustomEvent("portfolio:select",{detail:{url,cards:link.hash==="#work" && !!link.closest(".folio-nav")}}));
     };
     window.addEventListener("portfolio:select",select);
     if(projectPath()) queueMicrotask(()=>{if(!serial) void select(new Event("popstate"))});
