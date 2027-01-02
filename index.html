@@ -29,7 +29,14 @@
     <title>Bosco Sin | AI Designer & Brand Experience</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <style>
+        @keyframes bootDelay { to { visibility: visible } }
+        #boot-help { visibility: hidden; animation: bootDelay 0s 10s forwards; position: fixed; inset: 0; display: grid; place-content: center; gap: 24px; text-align: center; font: 14px sans-serif }
+        #boot-help a { color: white }
+      </style>
+      <div id="boot-help"><a href="/?lite=1">Open lightweight version</a><a href="/showreel.mp4">Watch showreel</a></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

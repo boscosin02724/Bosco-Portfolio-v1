@@ -1,3 +1,4 @@
+import { touchDevice } from "./device";
 import { collection, plateFor, posterFor, thumbnailFor, type Exhibit } from "../catalog";
 import { decodeImage, type createTextures } from "./textures";
 import type { createImprints } from "./imprints";
@@ -46,14 +47,14 @@ export function prepareStage(list:Exhibit[], index:number, textures:ReturnType<t
   let stalledSince=0;
   return (movie:HTMLVideoElement|undefined, onCover:boolean)=>{
     active=active.filter(done=>!done());
-    while(active.length<3 && jobs.length) active.push(jobs.shift()!());
+    while(active.length<(touchDevice ? 2 : 3) && jobs.length) active.push(jobs.shift()!());
     if(lake.failed || wash.failed) throw new Error("Missing landscape texture");
     const cards=1-(active.length+jobs.length)/total;
     const particles=scans.progress();
     // Some browsers suspend preload until play(). Only use a decoded
     // poster for that case or a media error, never bypass the scene checks.
     const playable=!!movie && movie.readyState>=HTMLMediaElement.HAVE_FUTURE_DATA && movie.videoWidth>0;
-    if(movie?.networkState!==HTMLMediaElement.NETWORK_IDLE) stalledSince=0;
+    if(!movie || playable) stalledSince=0;
     else if(!stalledSince) stalledSince=performance.now();
     const suspended=stalledSince>0 && performance.now()-stalledSince>3500;
     const usePoster=!!movie?.error || suspended;

@@ -53,6 +53,10 @@ export function CaseLight({path}:{path:string}) {
   const ref=useRef<HTMLCanvasElement>(null);
   useLayoutEffect(()=>{
     const canvas=ref.current!,layer=canvas.closest<HTMLElement>(".detail-layer, .info-about, .opening-readout")!;
+    if(navigator.maxTouchPoints && canvas.closest(".opening-readout")){
+      canvas.width=900;
+      canvas.height=675;
+    }
     night(canvas,path);
     if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
     let x=.5,y=.5,tx=x,ty=y,raf=0;

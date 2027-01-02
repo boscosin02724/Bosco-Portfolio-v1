@@ -1,3 +1,4 @@
+import { touchDevice } from "./device";
 import { prepareStage } from "./preload";
 import { flowerMarks } from "./flowerMarks";
 import markVertex from "./flowerMarks.vert?raw";
@@ -55,7 +56,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void, list
   const prepare=prepareStage(list,index,textures,imprints,scans);
   let fence:WebGLSync|null=null;
   const space = pointField+"\n"+specimen;
-  const scene = gpu.target(true,true);
+  const scene = gpu.target(true,!touchDevice);
   const projection = createReel(gpu,textures,space,scans.field,grain,scene);
   const marks=flowerMarks(gpu);
   const labels=gpu.program(markVertex,markFragment,space);
@@ -85,7 +86,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void, list
     if (!w || !h) return;
     height = h;
     aspect = w / h;
-    pixelRatio = Math.min(Math.max(1,devicePixelRatio * scale), 2, Math.sqrt(3100000 / w / h));
+    pixelRatio = Math.min(Math.max(1,devicePixelRatio * scale), 2, Math.sqrt((touchDevice ? 1450000 : 3100000) / w / h));
     const nextWidth=Math.max(1,Math.round(w*pixelRatio)), nextHeight=Math.max(1,Math.round(h*pixelRatio));
     if(canvas.width!==nextWidth) canvas.width=nextWidth;
     if(canvas.height!==nextHeight) canvas.height=nextHeight;

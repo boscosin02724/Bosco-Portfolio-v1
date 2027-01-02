@@ -1,3 +1,4 @@
+import { liteMode, touchDevice } from "./device";
 import { gallerySound } from "../sound";
 import type { Exhibit } from "../catalog";
 import { createRenderer, wrap, type Frame } from "./renderer";
@@ -153,7 +154,11 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       host.style.removeProperty(name);
     delete host.dataset.webgl;
     delete host.dataset.visible;
-    if(!choosing) { if(retry) setFailed(true); else finish(); }
+    if(retry && touchDevice) {
+      staticPreview=true;
+      if(onChoice) wake();
+      else finish();
+    } else if(!choosing) { if(retry) setFailed(true); else finish(); }
     gpu?.dispose();
     gpu = null;
   };
@@ -332,7 +337,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   }
 
   const init = () => {
-    try { gpu=createRenderer(canvas,wake,frame.list,wrap(goal,frame.list.length)); }
+    try { if(!liteMode) gpu=createRenderer(canvas,wake,frame.list,wrap(goal,frame.list.length)); }
     catch(error) { console.warn("Using the still exhibition",error); }
     staticPreview=!gpu;
     if(staticPreview && !onChoice) finish();
@@ -345,6 +350,13 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     gpu?.dispose();
     gpu=null;
     delete host.dataset.webgl;
+    // A lost context may never be restored on a memory-constrained device.
+    if(touchDevice){
+      staticPreview=true;
+      delete host.dataset.visible;
+      wake();
+      return;
+    }
     choosing=false;
     onChoice?.(false);
     sealedAt=0;
@@ -379,7 +391,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   observer.observe(host);
   document.addEventListener("visibilitychange", visibility);
   canvas.addEventListener("webglcontextlost", lost);
-  canvas.addEventListener("webglcontextrestored", init);
+  if(!touchDevice) canvas.addEventListener("webglcontextrestored", init);
   // A cancelled StrictMode mount never compiles a second copy of the scene.
   const initID = requestAnimationFrame(init);
 

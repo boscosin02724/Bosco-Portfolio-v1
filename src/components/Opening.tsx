@@ -1,3 +1,4 @@
+import { liteMode } from "./stage/device";
 import { CaseLight, caseHue } from "./CaseLight";
 import { type CSSProperties, memo, useEffect, useState } from "react";
 import { Flower2, MountainSnow } from "lucide-react";
@@ -59,6 +60,11 @@ export function Opening({loading,failed}:{loading:boolean;failed:boolean}) {
       {loading && <CaseLight path={sky}/>}
       <Dial/>
     </div>
-    {loading && (failed || slow) && <button className="opening-retry" onClick={()=>location.reload()}>Retry loading</button>}
+    {loading && (failed || slow) && <button className="opening-retry" onClick={()=>{
+      if(liteMode) return location.reload();
+      const url=new URL(location.href);
+      url.searchParams.set("lite","1");
+      location.replace(url.href);
+    }}>{liteMode ? "Retry loading" : "Open lightweight version"}</button>}
   </>;
 }

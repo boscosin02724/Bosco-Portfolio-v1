@@ -105,6 +105,7 @@ export function createImprints(surfaceGPU:Surface, wake:()=>void) {
       const w=mark.w*k,h=mark.h*k;
       ctx.imageSmoothingQuality="high";
       ctx.drawImage(mark.canvas,mark.x,mark.y,mark.w,mark.h,14,H/4-h/2,w,h);
+      mark.canvas.width=0;
     } else {
       const type=film?.animationType.replace("3D Animation + VFX Motion Track","3D Animation + VFX");
       const duration=film?.duration.replace(" minutes"," min").replace(" seconds"," sec");
@@ -116,6 +117,7 @@ export function createImprints(surfaceGPU:Surface, wake:()=>void) {
     typeset(ctx,film?.title ?? brand?.name ?? item.subtitle,
       item.slug==="tiffany-macau-2027" ? "Concept design" : item.discipline.split(" / ")[0]);
     const data=ctx.getImageData(0,0,W,H).data;
+    ctx.canvas.width=0;
     const mask=new Uint8Array(W*H);
     // Centre each complete block by its visible ink. This includes the
     // discipline under the name and both lines of a film credit.
