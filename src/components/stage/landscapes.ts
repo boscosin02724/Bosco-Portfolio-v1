@@ -26,7 +26,23 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
   const subset = gl.createBuffer();
   let route = "", capacity = 0, step = 1;
   let failed = false;
-  const worker = new Worker(new URL("./landscapes.worker.ts", import.meta.url), { type: "module" });
+  let petals:ImageData | undefined;
+  let attempts=0;
+  function spawn(){
+    const worker=new Worker(new URL("./landscapes.worker.ts", import.meta.url), {type:"module"});
+    worker.onmessage=receive;
+    worker.onerror=worker.onmessageerror=retry;
+    return worker;
+  }
+  let worker=spawn();
+  function retry(){
+    worker.terminate();
+    if(++attempts>2){ failed=true; wake(); return; }
+    const missing=[...pending];
+    pending.clear();
+    worker=spawn();
+    missing.forEach(request);
+  }
 
   function upload(data: ArrayBuffer) {
     const buffer = gl.createBuffer()!;
@@ -45,11 +61,24 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
   const request = (index: number) => {
     if (!failed && !scans.has(index) && !pending.has(index)) {
       pending.add(index);
-      worker.postMessage({scene:index, image:index===3
-        ? new URL("../../media/intro-flowers.png",import.meta.url).href : undefined});
+      worker.postMessage({scene:index,pixels:index===3 ? petals : undefined});
     }
   };
-  worker.onmessage = ({ data }: MessageEvent<Message>) => {
+  // Sample the already decoded wash, avoiding a second network request
+  // and a dependency on worker-side OffscreenCanvas support.
+  function intro(image:HTMLImageElement){
+    const canvas=document.createElement("canvas");
+    canvas.width=image.naturalWidth;
+    canvas.height=image.naturalHeight;
+    const ctx=canvas.getContext("2d")!;
+    ctx.drawImage(image,0,0);
+    petals=ctx.getImageData(0,0,canvas.width,canvas.height);
+    canvas.width=0;
+    request(3);
+  }
+  function receive({data}:MessageEvent<Message>){
+    if(!data.buffer.byteLength || (data.scene!==3 && !data.paths.byteLength)){retry();return;}
+    if(data.scene===3) petals=undefined;
     const geometry = gl.createVertexArray()!;
     const buffer = upload(data.buffer);
     gl.bindVertexArray(geometry);
@@ -61,15 +90,11 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
     });
     gl.bindBuffer(gl.ARRAY_BUFFER, null);
     pending.delete(data.scene);
-    // Finish the requested view first, then prepare the two other views
-    // off the UI thread, so the scroll has no network or decode boundary.
-    if (scans.size === palettes.length) worker.terminate();
-    else if (!pending.size) request(palettes.findIndex((_, i) => !scans.has(i)));
+    if(scans.size===palettes.length) worker.terminate();
     wake();
-  };
-  worker.onerror = () => { failed = true; worker.terminate(); wake(); };
+  }
 
-  request(3); // Intro is separate from the three rotating gallery landscapes.
+  for(let i=0;i<3;i++) request(i);
 
   function sequence(category: number, last: number, progress: number) {
     let to = category-1;
@@ -126,9 +151,13 @@ export function createLandscapes(gpu: Surface, wake: () => void) {
   }
   return {
     hasIntro:()=>!!scans.get(3)?.count, field, sequence, render, resize, bindPaths,
-    ready: (category: number) => failed || scans.has(category-1),
+    intro,
+    progress(){
+      if(failed) throw new Error("Particle worker failed after retries");
+      return scans.size/palettes.length;
+    },
     dispose() {
-      worker.onmessage = worker.onerror = null;
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
       worker.terminate();
       gl.deleteBuffer(subset);
       gl.deleteVertexArray(paths);

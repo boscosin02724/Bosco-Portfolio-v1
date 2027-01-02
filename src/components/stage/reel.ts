@@ -30,9 +30,9 @@ import pollen from "./pollen.frag?raw";
 import { openingLogoSize, openingSurface } from "./loadingFlow";
 import { landscape, portrait, type Sheet } from "./panes";
 
-const lakeURL=new URL("../../media/alien-lake.png",import.meta.url).href;
+export const lakeURL=new URL("../../media/alien-lake.png",import.meta.url).href;
 
-const flowerURL=new URL("../../media/intro-flowers.png",import.meta.url).href;
+export const flowerURL=new URL("../../media/intro-flowers.png",import.meta.url).href;
 
 type Route = { from: number; to: number; blend: number };
 
@@ -347,7 +347,6 @@ export function createReel(gpu: Surface, textures: ReturnType<typeof createTextu
     gl.disable(gl.BLEND);
   }
   return {
-    lakeReady:()=>textures.image(lakeURL,true).ready,
     project,
     check() { mark.check(); for(const p of [glass,grains,returns,dust,grasses,valley,silver,stream,atmosphere,shootingStar]) p.check(); },
     dispose() { mark.dispose(); watch(); filmSamples.forEach(t=>gl.deleteTexture(t)); }

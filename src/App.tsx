@@ -99,14 +99,15 @@ function galleryFor(path: string) {
   return "/?category="+rowFor(slug)+"&piece="+slug+"#work";
 }
 
-function PortfolioApp() {
+export default function App() {
+  const [about,setAbout]=useState(()=>location.pathname.replace(/\/$/,"")==="/about");
   const [layers, setLayers] = useState<string[]>([]);
   const [active, setActive] = useState(projectPath);
   const stage = useRef<HTMLDivElement>(null);
   useEffect(()=>{
     const project = work[paths.indexOf(active)];
-    document.title = project ? project.name+" | Bosco Sin" : "Bosco Sin | AI Designer & Brand Experience";
-  },[active]);
+    document.title = about ? "About | Bosco Sin" : project ? project.name+" | Bosco Sin" : "Bosco Sin | AI Designer & Brand Experience";
+  },[active,about]);
 
   useEffect(() => {
     const root = stage.current!;
@@ -114,6 +115,7 @@ function PortfolioApp() {
     const restoration=history.scrollRestoration;
     history.scrollRestoration="manual";
     let current = "";
+    let showingAbout=about;
     // A second thumbnail may be pressed before the first chunk decodes.
     // Only transition out of a page which has actually been presented.
     let presented = "";
@@ -147,6 +149,31 @@ function PortfolioApp() {
       const pop = event.type === "popstate";
       const { url } = pop ? { url: projectPath() || location.href } : (event as CustomEvent).detail;
       let target = new URL(url, location.href);
+      const toAbout=target.pathname.replace(/\/$/,"")==="/about";
+      // Keep the exhibition and its audio context alive across About visits.
+      if(toAbout || showingAbout) {
+        if(toAbout || target.pathname==="/") {
+          if(!pop && location.href!==target.href) history.pushState(null,"",target);
+          ++serial;
+          flight?.dispose();
+          flight=undefined;
+          held?.still.remove();
+          slide.forEach(animation=>animation.cancel());
+          slide=[];
+          delete rail.dataset.frozen;
+          current=presented="";
+          showingAbout=toAbout;
+          setActive("");
+          setLayers([]);
+          setAbout(toAbout);
+          if(!toAbout) rail.dispatchEvent(new CustomEvent("portfolio:focus"));
+          window.scrollTo({top:0,behavior:"instant"});
+          return;
+        } else {
+          showingAbout=false;
+          setAbout(false);
+        }
+      }
       if (!pop && current && target.pathname==="/" && !target.search &&
           (!target.hash || target.hash==="#work")) {
         const saved = new URL(history.state?.portfolioUrl || "/", location.origin);
@@ -305,7 +332,9 @@ function PortfolioApp() {
     const links = (e: MouseEvent) => {
       if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
-      if (!link || link.origin!==location.origin || link.pathname!=="/" || !current) return;
+      if (!link || link.origin!==location.origin || link.target==="_blank") return;
+      if (link.pathname!=="/about" && !(link.pathname==="/" && (current || showingAbout)) &&
+          !(showingAbout && paths.includes(link.pathname))) return;
       e.preventDefault();
       const url = link.href;
       void select(new CustomEvent("portfolio:select",{detail:{url,cards:link.hash==="#work" && !!link.closest(".folio-nav")}}));
@@ -326,8 +355,9 @@ function PortfolioApp() {
       document.removeEventListener("click",links);
     };
   }, []);
-  return <div ref={stage} className="portfolio-stage" data-expanded={Boolean(active)}>
-    <div inert={Boolean(active)} className="gallery-layer"><Exhibition expanded={Boolean(active)} /></div>
+  return <div ref={stage} className="portfolio-stage" data-expanded={about || Boolean(active)}>
+    <div inert={about || Boolean(active)} className="gallery-layer"><Exhibition expanded={about || Boolean(active)} /></div>
+    {about && <AboutPage/>}
     {paths.map(path => <div className="detail-layer" tabIndex={-1} style={{"--hue":caseHue(path)} as React.CSSProperties} hidden={!layers.includes(path)} key={path}>{layers.includes(path) && <div className="detail-content" style={{display:"contents"}}><CaseLight path={path}/><PageContent pathname={path}/></div>}</div>)}
     {active && <ProjectStrip pathname={active}/>}
   </div>;
@@ -437,5 +467,3 @@ function PageContent({ pathname }: { pathname: string }) {
 
   return null;
 }
-
-export default function App(){return location.pathname.replace(/\/$/,"") === "/about" ? <AboutPage/> : <PortfolioApp/>}

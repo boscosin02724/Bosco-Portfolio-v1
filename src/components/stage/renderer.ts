@@ -1,3 +1,4 @@
+import { prepareStage } from "./preload";
 import { flowerMarks } from "./flowerMarks";
 import markVertex from "./flowerMarks.vert?raw";
 import markFragment from "./flowerMarks.frag?raw";
@@ -40,7 +41,7 @@ export type Frame = {
 };
 export const wrap = (i: number, length: number) => (i % length + length) % length;
 
-export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
+export function createRenderer(canvas: HTMLCanvasElement, wake: () => void, list:Exhibit[], index:number) {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, depth: false, powerPreference: "high-performance" });
   if (!gl) return null;
   const gpu = createSurface(gl);
@@ -51,12 +52,14 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     root.querySelector<HTMLElement>(offset ? '.wing[data-offset="'+offset+'"]' : ".exhibit-art"));
   const grain = noiseTexture(gpu);
   const scans = createLandscapes(gpu, wake);
+  const prepare=prepareStage(list,index,textures,imprints,scans);
+  let fence:WebGLSync|null=null;
   const space = pointField+"\n"+specimen;
   const scene = gpu.target(true,true);
   const projection = createReel(gpu,textures,space,scans.field,grain,scene);
   const marks=flowerMarks(gpu);
   const labels=gpu.program(markVertex,markFragment,space);
-  const dispose = () => { gl.deleteTexture(marks); projection.dispose(); imprints.dispose(); scans.dispose(); gl.deleteTexture(grain); textures.dispose(); gpu.dispose(); };
+  const dispose = () => { gl.deleteSync(fence); gl.deleteTexture(marks); projection.dispose(); imprints.dispose(); scans.dispose(); gl.deleteTexture(grain); textures.dispose(); gpu.dispose(); };
   const sky = gpu.program(quad, atmosphereFragment);
   const cloud = gpu.program(gather+samples, splat, space);
   const canopy = gpu.program(canopyVertex,splat,space);
@@ -83,8 +86,9 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     height = h;
     aspect = w / h;
     pixelRatio = Math.min(Math.max(1,devicePixelRatio * scale), 2, Math.sqrt(3100000 / w / h));
-    canvas.width = Math.max(1, Math.round(w * pixelRatio));
-    canvas.height = Math.max(1, Math.round(h * pixelRatio));
+    const nextWidth=Math.max(1,Math.round(w*pixelRatio)), nextHeight=Math.max(1,Math.round(h*pixelRatio));
+    if(canvas.width!==nextWidth) canvas.width=nextWidth;
+    if(canvas.height!==nextHeight) canvas.height=nextHeight;
     halfW = Math.ceil(canvas.width / 5);
     halfH = Math.ceil(canvas.height / 5);
     scene.resize(canvas.width, canvas.height);
@@ -102,7 +106,7 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     root.style.setProperty("--wing", (1 / 2 - wing) * w + "px");
   };
 
-  const draw = (frame: Frame) => {
+  const paint = (frame: Frame) => {
     if (gl.isContextLost() || !width) return;
     const { list, track, time, arrival, idle } = frame;
     // Card travel stays local to pose(). The landscape has its own clock.
@@ -179,23 +183,8 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
       gl.bindVertexArray(null);
     };
     if (frame.gallery < .606) {
-      // Warm the first three prints behind the film. The loader measures
-      // actual readiness, not the download of the full-length movie.
-      const first=list[wrap(Math.round(track),list.length)];
-      const print=textures.artwork(first);
-      imprints.get(first);
-      for (const d of [-1,1]) {
-        const next=list[wrap(Math.round(track)+d,list.length)];
-        textures.artwork(next);
-        imprints.get(next);
-      }
-      const film=frame.reel;
-      const preview=film && film.readyState>=2 ? 1 : film?.error ?
-        Number(textures.image("/thumbs/reel-cover.jpg").ready) : film?.readyState ? .4 : 0;
-      const progress = .15*Number(frame.gallery>.37 || projection.lakeReady())+.20*Number(print.ready)+.30*Number(scans.ready(frame.category))+.35*preview;
       drawPassage();
-      textures.prune();
-      return {ready:true, progress, lettered:""};
+      return {ready:true, lettered:""};
     }
 
     gl.disable(gl.DEPTH_TEST);
@@ -387,8 +376,46 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
     pool.pair("touch", frame.x * aspect, Math.max(.03, frame.y + axis - seam));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (frame.gallery<1 || from!==to) drawPassage();
-    textures.prune();
-    return {ready:loaded || frame.gallery<1, progress:1, lettered};
+    return {ready:loaded || frame.gallery<1, lettered};
+  };
+  // Exercise real draw calls (including glass and typography) before the
+  // reveal. Poll a GPU fence without blocking the UI thread with finish().
+  let primed=false, pass=0;
+  const draw = (frame:Frame) => {
+    if(!width || gl.isContextLost()) return;
+    if(!primed){
+      const movie=frame.gallery===0 ? frame.reel : frame.video?.preload==="auto" ? frame.video : undefined;
+      const progress=prepare(movie,frame.gallery===0);
+      if(progress===1){
+        if(pass<3){
+          const gallery=[1,.58,0][pass++];
+          paint({...frame,gallery,opening:1,reveal:1,progress:1});
+          if(pass===3){
+            fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+            gl.flush();
+          }
+        }else{
+          const status=fence ? gl.clientWaitSync(fence,0,0) : gl.ALREADY_SIGNALED;
+          if(status===gl.WAIT_FAILED) throw new Error("Stage warm-up failed");
+          if(status!==gl.TIMEOUT_EXPIRED){
+            gl.deleteSync(fence);
+            fence=null;
+            const error=gl.getError();
+            if(error!==gl.NO_ERROR) throw new Error("WebGL warm-up error: "+error);
+            primed=true;
+          }
+        }
+      }
+      if(!primed){
+        // Overwrite warm-up passes before compositing. Direct links keep
+        // their opaque readout until the requested scene can be drawn.
+        const opening=frame.gallery===0 && frame.opening===0;
+        if(opening) paint(frame);
+        return {ready:opening,lettered:"",progress:.94*progress+.015*pass};
+      }
+    }
+    const result=paint(frame);
+    return result && {...result,progress:1};
   };
   return { draw, resize, dispose };
 }

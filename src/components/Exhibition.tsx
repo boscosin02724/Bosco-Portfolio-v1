@@ -1,3 +1,4 @@
+import { SoundEntrance } from "./SoundEntrance";
 import { Opening } from "./Opening";
 import { ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ArrowUpRight, LayoutGrid, Pause, Play } from "lucide-react";
 import { useReducedMotion } from "framer-motion";
@@ -5,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { CaseNav } from "./CaseNav";
 import { CoverReel } from "./CoverReel";
 import { GalleryPanel, type Panel } from "./GalleryPanel";
-import { collection, linkTo, number, plateFor, previews, rows } from "./catalog";
+import { collection, facade, linkTo, number, plateFor, previews, rows } from "./catalog";
 import { openProject } from "./openProject";
 import { mountStage } from "./stage/motion";
 import { bindGestures } from "./stage/gestures";
@@ -70,10 +71,14 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   const reel = useRef<HTMLVideoElement>(null);
   const [previewPaused, pausePreview] = useState(reduce);
   const [projecting, setProjecting] = useState(false);
-  const [loading, setLoading] = useState(() => intro && !blocked && !reduce);
+  const [loadFailed,setLoadFailed]=useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [askSound] = useState(() => !expanded && !panel && section===REEL && location.pathname==="/" && !location.hash);
+  const [loading, setLoading] = useState(() => !expanded && panel!=="reel");
   useEffect(() => pausePreview(reduce),[reduce]);
   const href = linkTo(piece);
-  const clip = previews[piece.slug];
+  const clip = piece.slug===facade.slug ? "/projects/facade/card.mp4" : previews[piece.slug];
   const poster = plateFor(piece);
 
   // One history entry describes the gallery, including its exact cover.
@@ -108,7 +113,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   },[select]);
 
   useLayoutEffect(() => {
-    const scene = mountStage(canvas.current!, list, index, displaySection, loading, () => setLoading(false), setProjecting);
+    const scene = mountStage(canvas.current!, list, index, displaySection, loading, value=>{if(value)setLeaving(false);setLoading(value)}, setLoadFailed, setProjecting, askSound ? visible=>{setChoosing(visible);setLeaving(false)} : undefined);
     stage.current = scene;
     return () => { scene.dispose(); stage.current = null; };
   }, []);
@@ -120,7 +125,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
   }, [list,index,stop,suspended,intro,displaySection,previewPaused,reduce,section]);
   useEffect(() => {
     const video = movie.current;
-    if (!video || stop || suspended || !inGallery) return;
+    if (!video || loading || stop || suspended || !inGallery) return;
     const start = () => {
       if (document.hidden) video.pause();
       else void video.play().catch(() => {});
@@ -132,7 +137,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       document.removeEventListener("visibilitychange",start);
       video.pause();
     };
-  }, [clip,stop,suspended,inGallery]);
+  }, [clip,loading,stop,suspended,inGallery]);
 
   useEffect(() => {
     const bar=root.current!;
@@ -165,7 +170,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
     };
   },[select]);
   useEffect(() => {
-    if (!blocked && stage.current) return bindGestures(root.current!,stage.current,{
+    if (!blocked && !loading && stage.current) return bindGestures(root.current!,stage.current,{
       row:()=>Math.max(0,current.current.section), step, section:changeSection, jump,
       neighbour:by=>{
         const target=current.current.section+by;
@@ -173,7 +178,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
         return {section:target, items:list, index:position.current};
       }
     });
-  },[blocked,step,changeSection,jump]);
+  },[blocked,loading,step,changeSection,jump]);
 
   const choose = useCallback(() => setPanel("projects"),[]);
   const navigate = (e: MouseEvent) => {
@@ -195,16 +200,17 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       select(REEL);
     }
   };
-  return <main id="work" className="exhibition archive-home night" ref={root} data-lenis-prevent
+  return <>
+  <main inert={choosing} id="work" className="exhibition archive-home night" ref={root} data-lenis-prevent
     data-intro={!inGallery} data-loading={loading} data-section={section} onClick={navigate}
     onDragStart={e=>e.preventDefault()}>
     <CaseNav choose={choose} quick/>
     <h1 className="sr-only">Bosco Sin — Selected projects</h1>
     <canvas className="scene" ref={canvas} aria-hidden="true"/>
-    <Opening loading={loading}/>
+    <Opening loading={loading && !choosing && !leaving} failed={loadFailed}/>
     <CoverReel video={reel} shown={intro} projecting={projecting || (intro && !loading)} blocked={suspended} loading={loading} paused={previewPaused}
       pause={pausePreview} enter={()=>select(INTRO)} play={()=>setPanel("reel")}/>
-    <section className="clearing-page" aria-label="Introduction" aria-hidden={!statement} inert={!statement}>
+    <section className="clearing-page" aria-label="Introduction" aria-hidden={!statement} inert={!statement || loading}>
       <div className="clearing-copy">
         <h2>boscosin</h2>
         <div>
@@ -220,7 +226,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
         </button>}
       </div>
     </section>
-    <section className="exhibit-stage" aria-hidden={!inGallery} inert={!inGallery} aria-label="Selected projects" aria-roledescription="carousel">
+    <section className="exhibit-stage" aria-hidden={!inGallery} inert={!inGallery || loading} aria-label="Selected projects" aria-roledescription="carousel">
       {[-3,3,-2,2,-1,1].map(offset=>
         <button key={offset} data-offset={offset} className={"wing "+(offset<0?"wing-left":"wing-right")}
           aria-label={"Preview " + list[wrap(index+offset,total)].title}
@@ -228,7 +234,7 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
       )}
       <a className="exhibit-art" href={href} onClick={openProject} aria-label={"Open "+piece.name}>
         {clip ? <video key={piece.slug} data-slug={piece.slug} ref={movie} poster={poster}
-          muted playsInline loop preload="none" src={clip} aria-hidden="true"/>
+          muted playsInline loop preload={(loading || piece.slug===facade.slug) && inGallery && !reduce && !suspended ? "auto" : "none"} src={clip} aria-hidden="true"/>
           : <img key={poster} src={poster} alt={piece.name} fetchPriority={intro?"low":"high"}/>}
       </a>
       <div key={section} className="exhibit-caption" aria-live="polite" aria-atomic="true">
@@ -251,7 +257,10 @@ export function Exhibition({ expanded }: { expanded: boolean }) {
         </>}
       </div>
     </section>
-    {!expanded && panel && <GalleryPanel home={()=>select(REEL)} joinReel={joinReel} moveGlass={moveGlass} panel={panel} initial={0} close={close}/>}
-  </main>;
+    {!expanded && !loading && panel && <GalleryPanel home={()=>select(REEL)} joinReel={joinReel} moveGlass={moveGlass} panel={panel} initial={0} close={close}/>}
+  </main>
+  {(loading || choosing) && !expanded && <div aria-hidden="true" className="loading-signature" data-leaving={leaving}/>}
+  {choosing && <SoundEntrance leaving={leaving} onEnter={()=>{stage.current?.enter();setLeaving(true)}} onExit={()=>setChoosing(false)}/>}
+  </>;
 }
 

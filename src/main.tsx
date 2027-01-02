@@ -14,3 +14,5 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
   </React.StrictMode>,
 );
 import "./case-art.css";
+
+import "./sound.css";

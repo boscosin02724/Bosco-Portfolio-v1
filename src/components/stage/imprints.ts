@@ -1,3 +1,4 @@
+import { decodeImage } from "./textures";
 import { filmFor, type Exhibit } from "../catalog";
 import type { Surface } from "./gpu";
 
@@ -27,9 +28,7 @@ function surface(w:number,h:number) {
 }
 
 async function readMark(brand: Lockup) {
-  const img=new Image();
-  img.src="/brands/"+brand.file;
-  await img.decode();
+  const img=await decodeImage("/brands/"+brand.file);
   const scale=Math.min(1024/img.naturalWidth,584/img.naturalHeight);
   const w=Math.round(img.naturalWidth*scale), h=Math.round(img.naturalHeight*scale);
   const ctx=surface(w,h);

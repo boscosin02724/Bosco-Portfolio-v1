@@ -1,0 +1,44 @@
+.sound-entry {
+  position:fixed;inset:0;z-index:2147483646;background:#000;color:#fff;
+  transition:opacity .62s ease;
+}
+.sound-entry[data-leaving=true] {opacity:0;pointer-events:none}
+.sound-entry button {
+  font:500 clamp(11px,1vw,13px)/1.5 var(--mono);
+  text-transform:uppercase;letter-spacing:.055em;white-space:nowrap;
+  color:inherit;background:none;border:0;cursor:pointer;padding:0;
+}
+.sound-entry .entry-orbit {
+  position:absolute;top:47%;left:50%;translate:-50% -50%;
+  width:min(42vw,30dvh,158px);aspect-ratio:1;
+  display:grid;place-items:center;border-radius:50%;
+  font-size:clamp(10px,1vw,12px);
+  transition:scale .55s var(--ease-out);
+}
+.surround {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.sound-entry .entry-silent {
+  position:absolute;top:calc(47% + min(21vw,15dvh,79px) + 36px);left:50%;
+  translate:-50% -50%;padding:12px 0;color:#aaa;font-size:10px;
+}
+.sound-entry .entry-silent:hover {color:white}
+@media(prefers-reduced-motion:no-preference) {
+  .surround {animation:signal-in .68s cubic-bezier(.16,1.4,.31,1) both,signal-turn 16s .68s linear infinite}
+  .entry-orbit span,.entry-silent {animation:label-in .48s .14s ease-out both}
+  .entry-orbit:hover {scale:1.045}
+  .sound-entry[data-leaving=true] .entry-orbit {scale:1.32}
+  @keyframes signal-in {from{opacity:0;scale:.78}to{opacity:1;scale:1}}
+  @keyframes signal-turn {to{rotate:360deg}}
+  @keyframes label-in {from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+  .sound-toggle[aria-pressed=true] i {animation:none}
+  .sound-entry,.sound-entry .entry-orbit {transition:none}
+}
+.folio-nav .sound-toggle {
+  display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;
+  width:38px;height:34px;gap:3px;margin:-8px clamp(4px,1vw,18px) -6px 0;
+}
+.sound-toggle i {width:1.5px;height:3px;background:currentColor;border-radius:2px}
+.sound-toggle[aria-pressed=true] i {height:14px;animation:sound-bar .85s ease-in-out infinite alternate}
+.sound-toggle[aria-pressed=true] i:nth-child(odd) {height:9px}
+@keyframes sound-bar {to{transform:scaleY(.24)}}

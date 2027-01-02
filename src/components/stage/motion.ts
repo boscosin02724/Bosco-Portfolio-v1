@@ -1,4 +1,4 @@
-import { openingLogoSize } from "./loadingFlow";
+import { gallerySound } from "../sound";
 import type { Exhibit } from "../catalog";
 import { createRenderer, wrap, type Frame } from "./renderer";
 
@@ -31,7 +31,7 @@ function ramp(low: number, high: number, n: number) {
 }
 
 export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position: number, category: number,
-                           loading: boolean, onReady: () => void, onFilm: (playing:boolean) => void) {
+                           loading: boolean, setLoading: (value:boolean) => void, setFailed:(value:boolean)=>void, onFilm: (playing:boolean) => void, onChoice?: (visible:boolean)=>void) {
   const host = canvas.parentElement!;
   const readout=host.querySelector<HTMLElement>(".opening-readout")!;
   let section = Number(host.dataset.section);
@@ -59,9 +59,9 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   };
   const openingDuration=1.7;
   let landscapeTime = 0;
-  let waiting = loading, elapsedLoading = 0, completion = 0, percentage = 0;
+  let waiting = loading, completion = 0, percentage = 0;
   const frame: Frame = {
-    gallery:target, reveal:0, progress:loading?0:1, opening:loading?0:1,
+    gallery:target, reveal:0, progress:loading?0:1, opening:loading && section<0 ? 0 : 1,
     list, category, scenery:category, sectionBlend: 1, time: 0, track: position, flow: position, direction: 0,
     x: 0, y: 0, hover: 0, left: 0, right: 0, idle: 1, arrival: 1,
     trailX: 0, trailY: 0, presence: 0, impulse: 0
@@ -73,29 +73,64 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   let id = 0, previous = 0, start = 0, paused = false, hidden = false, done = false;
   let samples = 0, elapsed = 0, quality = 1;
   let reduced = false;
+  let choosing=false, sealedAt=0, startedAt=performance.now(), sweepStart=0, staticPreview=false;
+  const fullSequence=!!onChoice;
+  const dialDuration=1850, progressDuration=1950, stackDuration=2240;
+  function offerSound() {
+    if (!onChoice || section !== -1 || !waiting || done) return false;
+    if (!choosing) {
+      choosing = true;
+      onChoice(true);
+    }
+    return true;
+  }
   const finish = () => {
     if (!waiting || done) return;
     waiting = false;
-    onReady();
+    setLoading(false);
   };
   function advanceOpening(dt: number, ready: number) {
     if (!waiting) return;
-    elapsedLoading += dt;
-    // Smooth discrete readiness steps. Never advance past an asset we
-    // have not received. Slow or blocked media can still use the poster.
-    const next = elapsedLoading>4.6 ? 1 : Math.min(ready, frame.progress + dt*(.92-.46*frame.progress));
-    frame.progress = Math.max(frame.progress,next);
-    const value = Math.floor(100*frame.progress+.0001);
+    const now=performance.now(), elapsed=now-startedAt;
+    const animate=fullSequence && !reduced;
+    if(animate && elapsed<dialDuration) return;
+    if(!sweepStart){
+      sweepStart=now;
+      readout.dataset.phase="progress";
+    }
+    // Keep the animated sweep behind real readiness, including on a cold GPU.
+    const t=animate ? Math.min(1,(now-sweepStart)/progressDuration) : 1;
+    const limit=t*t*(3-2*t);
+    const next=Math.min(ready,limit,frame.progress+dt*1.25);
+    frame.progress=Math.max(frame.progress,next);
+    const value=frame.progress>=1 ? 100 : Math.floor(100*frame.progress);
     if (percentage!==value) {
       percentage=value;
       readout.querySelector("span")!.textContent=String(value).padStart(2,"0");
       readout.setAttribute("aria-valuenow",String(value));
+      readout.style.setProperty("--percent",String(value));
+      if(value===100) sealedAt=performance.now();
     }
-    if (percentage===100) {
+    if (percentage===100 && ready===1) {
+      if(animate) {
+        if(now-sealedAt<310) return;
+        if(readout.dataset.phase!=="stack"){
+          readout.dataset.phase="stack";
+          sealedAt=now;
+          return;
+        }
+        if(now-sealedAt<stackDuration) return;
+      }
+      if(offerSound()) return;
+      if(section>=0 || reduced){finish();return;}
+      if(completion===0){
+        frame.opening=.49;
+        completion=.085+frame.opening*(openingDuration-.085);
+        readout.setAttribute("aria-hidden","true");
+      }
       completion+=dt;
-      // Opening drives both the logo contours and the fan of film panes.
+      // Only advance the glass once the dial has folded away.
       frame.opening=Math.max(0,Math.min(1,(completion-.085)/(openingDuration-.085)));
-      readout.style.setProperty("--progress-ink",String(1-ramp(.1,.33,completion)));
     }
     if (completion>=openingDuration) finish();
   }
@@ -111,29 +146,43 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
     previous = 0;
   };
   const fallback = (error?: unknown) => {
-    if (error) console.warn("Using the still exhibition", error);
+    const retry=waiting && !!error && !done;
+    if (error) console.warn(retry ? "Stage failed to load" : "Using the still exhibition", error);
     if(!done && projecting) { projecting=false; onFilm(false); }
     for(const name of ["--reading","--lift","--work-ink","--reel-ink","--caption-ink"])
       host.style.removeProperty(name);
     delete host.dataset.webgl;
     delete host.dataset.visible;
-    finish();
+    if(!choosing) { if(retry) setFailed(true); else finish(); }
     gpu?.dispose();
     gpu = null;
   };
   const resize = () => {
     try {
-      if(waiting)readout.style.setProperty("--logo-half",openingLogoSize(host.clientWidth,host.clientHeight)/2+"px");
       gpu?.resize(host.clientWidth, host.clientHeight, quality);
       wake();
     } catch (error) { fallback(error); }
   };
   function render(now: number) {
     id = 0;
-    if (!gpu || document.hidden || done) return;
+    if (choosing || document.hidden || done) return;
     const delta = previous ? now - previous : 16.667;
     const dt = Math.min(.064, delta / 1000);
     previous = now;
+    if(!gpu) {
+      if(staticPreview && waiting) {
+        advanceOpening(dt,1);
+        if(waiting && !choosing) wake();
+      }
+      return;
+    }
+    // With the stage primed and completely covered, let the dial finish
+    // without redrawing the WebGL scene behind each frame.
+    if(waiting && sealedAt && fullSequence && onChoice && section===-1 && !reduced) {
+      advanceOpening(dt,1);
+      if(!choosing) wake();
+      return;
+    }
     const still = paused || hidden || reduced;
     if (!waiting) frame.opening=still ? 1 : Math.min(1,frame.opening+dt/1.12);
     // A continuous playhead joins the reel, the clearing and the prints.
@@ -177,12 +226,13 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       }
       // Track a drag directly. On release, settle without a speed cap
       // or stored momentum that would fight a change of direction.
-      // Hold each landscape, then morph over eight seconds. Pausing
+      // Hold each landscape for five seconds, then morph over six. Pausing
       // or opening Works freezes both the clock and the current blend.
-      if(frame.gallery>.94 && section>0){
-        landscapeTime=(landscapeTime+dt)%54;
-        const phase=landscapeTime%18;
-        frame.scenery=1+Math.floor(landscapeTime/18)+Math.max(0,(phase-10)/8);
+      if(!waiting && frame.gallery>.94 && section>0){
+        const hold=5, blend=6, cycle=hold+blend;
+        landscapeTime=(landscapeTime+dt)%(cycle*3);
+        const phase=landscapeTime%cycle;
+        frame.scenery=1+Math.floor(landscapeTime/cycle)+Math.max(0,(phase-hold)/blend);
       }
       if (!dragging) {
         const target=goal+wheelOffset;
@@ -201,6 +251,8 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       frame.flow = approach(last, frame.track, 1 - Math.exp(-dt * (dragging ? 17 : 6.6)));
       if (Math.abs(goal - frame.flow) < .0003 && frame.track === goal) frame.flow = goal;
       frame.direction = approach(frame.direction, clamp((frame.flow - last) / dt * .43), 1 - Math.exp(-dt * 24));
+      if(!waiting && section>0 && frame.gallery>.94)
+        gallerySound(frame.flow,last,frame.scenery%1);
       frame.arrival = start ? Math.max(0, 1 - (now - start) / 1160) : 1;
     }
     const follow = 1 - Math.exp(-dt * 13);
@@ -261,7 +313,7 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       advanceOpening(dt,result?.progress ?? 0);
       if (result?.ready) {
         if (!start) start = now;
-        if (!host.dataset.webgl) host.dataset.webgl = "ready";
+        if (!host.dataset.webgl && (!waiting || (section<0 && !reduced))) host.dataset.webgl = "ready";
       }
       // Consume sustained frame pressure only. Ignore shader warm-up,
       // switching tabs and a single decoding spike on an image load.
@@ -274,15 +326,43 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
           samples = elapsed = 0;
         }
       }
-      if (!still || waiting || (reduced && !hidden && !paused && target===0)) wake();
+      if (choosing) return;
+      if (!still || waiting || (result && result.progress<1) || (reduced && !hidden && !paused && target===0)) wake();
     } catch (error) { fallback(error); }
   }
 
   const init = () => {
-    try { gpu = createRenderer(canvas, wake); if(!gpu) finish(); resize(); }
-    catch (error) { fallback(error); }
+    try { gpu=createRenderer(canvas,wake,frame.list,wrap(goal,frame.list.length)); }
+    catch(error) { console.warn("Using the still exhibition",error); }
+    staticPreview=!gpu;
+    if(staticPreview && !onChoice) finish();
+    resize();
   };
-  const lost = (event: Event) => { event.preventDefault(); fallback(); };
+  const lost = (event:Event) => {
+    event.preventDefault();
+    // A restored WebGL context has no textures, buffers or programs.
+    // Keep the stage covered until its new resources have passed the same checks.
+    gpu?.dispose();
+    gpu=null;
+    delete host.dataset.webgl;
+    choosing=false;
+    onChoice?.(false);
+    sealedAt=0;
+    startedAt=performance.now();
+    sweepStart=0;
+    delete readout.dataset.phase;
+    if(!hidden){
+      waiting=true;
+      setFailed(false);
+      setLoading(true);
+      frame.progress=completion=percentage=start=0;
+      frame.opening=section<0 && !reduced ? 0 : 1;
+      readout.querySelector("span")!.textContent="00";
+      readout.setAttribute("aria-valuenow","0");
+      readout.setAttribute("aria-hidden","false");
+      readout.style.removeProperty("--percent");
+    }
+  };
   const visibility = () => {
     previous = 0;
     if (document.hidden) {
@@ -304,6 +384,22 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
   const initID = requestAnimationFrame(init);
 
   return {
+    enter() {
+      if(!choosing) return;
+      choosing=false;
+      // The sound overlay now covers the logo. Start at the fully sealed
+      // glass face and unfold the remaining panes as the overlay fades.
+      frame.opening=reduced ? 1 : .49;
+      completion=.085+frame.opening*(openingDuration-.085);
+      onChoice=undefined;
+      previous=0;
+      if(!gpu || reduced) finish();
+      else if(!document.hidden) {
+        cancelAnimationFrame(id);
+        render(performance.now());
+      }
+      wake();
+    },
     set(view: View) {
       const { items, index, stop, blocked, clip, category } = view;
       reduced = view.reduced;
@@ -314,7 +410,8 @@ export function mountStage(canvas: HTMLCanvasElement, list: Exhibit[], position:
       preview=undefined;
       if (section!==view.section || index!==wrap(goal,items.length)) frame.reveal=carried ? ramp(.4,.99,carried) : 0;
       section=view.section;
-      if (section>=0 || blocked || reduced || stop) finish();
+      if (blocked) finish();
+      if(reduced || section>=0) frame.opening=1;
       const replace = items !== frame.list;
       if (replace && !stop && !blocked && !hidden && section>0 && frame.gallery>.94) {
         const reverse = frame.leaving?.list===items;

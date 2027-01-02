@@ -376,17 +376,6 @@ function samplePaths(source: ArrayBuffer) {
   return sorted.buffer;
 }
 
-// On-demand generation keeps the landing film independent of all but the
-// first scan. A stable scene seed reproduces exactly the same specimens.
-async function readFlowers(url:string){
-  const image=await createImageBitmap(await (await fetch(url)).blob());
-  const {width,height}=image;
-  const ctx=new OffscreenCanvas(width,height).getContext("2d")!;
-  ctx.drawImage(image,0,0);
-  image.close();
-  return ctx.getImageData(0,0,width,height);
-}
-
 // Low clouds of loose pigment along the water. The foreground sits
 // below the flowers and thins out towards the tops of the drifts.
 function waterside(near:boolean){
@@ -583,9 +572,7 @@ function flowers({data,width,height}:ImageData){
   waterside(true);
 }
 
-self.onmessage = async ({data:{scene,image}}:MessageEvent<{scene:number;image?:string}>) => {
-  // Decode before touching the shared work buffer.
-  const pixels=image ? await readFlowers(image).catch(()=>null) : null;
+self.onmessage = ({data:{scene,pixels}}:MessageEvent<{scene:number;pixels?:ImageData}>) => {
   seed = [31863544, 3146540549, 1128945159, 971962][scene];
   count = 0;
   const data = new ArrayBuffer(920000*16);
@@ -595,7 +582,7 @@ self.onmessage = async ({data:{scene,image}}:MessageEvent<{scene:number;image?:s
     case 0: lilies(); break;
     case 1: garden(false); break;
     case 2: garden(true); break;
-    case 3: if(pixels)flowers(pixels); break;
+    case 3: if(!pixels) throw new Error("Missing flower image"); flowers(pixels); break;
     default: throw new RangeError("Unknown landscape");
   }
   if (count > data.byteLength/16) throw new Error("Landscape exceeds its point budget");

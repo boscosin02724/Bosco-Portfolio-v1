@@ -95,20 +95,116 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
 }
 .opening-readout {
   position:absolute;z-index:12;inset:0;pointer-events:none;overflow:hidden;
-  color:#f4f5ff;
+  background:#05060b;color:white;
 }
-.exhibition:not([data-webgl]) .opening-readout::before {
-  content:"";position:absolute;inset:0;
-  background:radial-gradient(ellipse at 50% 47%,#101421,transparent 69%),#03040a;
-}
+.opening-readout .case-light {position:absolute;transition:opacity .25s}
+.opening-readout[data-phase=stack] .case-light {animation:sky-out .32s 1.9s both}
+@keyframes sky-out {to{opacity:0}}
 .opening-readout[aria-hidden=true] {opacity:0;visibility:hidden}
-.load-percent {
-  position:absolute;left:50%;top:calc(47% + var(--logo-half,4vmin) + clamp(20px,4.4vh,56px));
-  transform:translate(-50%,-50%);opacity:var(--progress-ink,1);
-  font:400 clamp(12px,1.7vmin,19px)/1 var(--mono);letter-spacing:.035em;
-  font-variant-numeric:tabular-nums;text-shadow:0 1px 6px #06060c;
+.mode-dial {
+  position:absolute;top:50%;left:50%;translate:-50% -50%;
+  width:min(25.8vw,18dvh,138px);aspect-ratio:1;
+  font-family:var(--mono);container-type:inline-size;
 }
-.exhibition[data-loading=true] .folio-nav:not(:focus-within) {opacity:0;pointer-events:none}
+.mode-dial svg,.progress-orbit,.clock-stack,.load-percent {
+  position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible;
+}
+.opening-readout[aria-hidden=true] .mode-dial {display:none}
+.loading-signature {
+  position:fixed;z-index:2147483647;pointer-events:none;
+  left:50%;translate:-50% 0;bottom:max(5dvh,24px,env(safe-area-inset-bottom));
+  width:clamp(21px,2vw,30px);aspect-ratio:1;
+  mask:url("./components/stage/BS-17A2.svg") center/contain no-repeat;
+  background:linear-gradient(135deg,#dceaff,#64728b 40%,#9bafca 75%,#deedff);
+}
+.loading-signature::before {
+  content:"";position:absolute;inset:-60%;
+  background:linear-gradient(172deg,transparent 28%,#dceaff88 44%,#fff 50%,#dceaff88 56%,transparent 72%);
+  transform:translateX(-10%);
+}
+.loading-signature::after {
+  content:"";position:absolute;inset:0;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='60'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E") center/30px;
+  mix-blend-mode:soft-light;
+}
+.loading-signature[data-leaving=true] {opacity:0}
+@media(prefers-reduced-motion:no-preference){
+  .loading-signature {transition:opacity .4s}
+  .loading-signature::before {animation:frost-sweep 2.4s cubic-bezier(.38,.12,.62,.88) infinite}
+  @keyframes frost-sweep {
+    from {transform:translateY(-56%)}
+    to {transform:translateY(56%)}
+  }
+}
+.orbit-line {opacity:.48}
+.dial-needle {transform:rotate(calc(var(--percent,0)*3.6deg))}
+.dial-fill {stroke-dashoffset:calc(100 - var(--percent,0))}
+.load-percent {font:500 max(9px,8.1cqw)/1 var(--mono);letter-spacing:-.045em}
+.load-percent div {
+  position:absolute;top:19%;left:50%;translate:-50% -50%;
+  transform:rotate(calc(var(--percent,0)*-3.6deg));
+}
+.opening-retry {
+  position:absolute;z-index:13;left:50%;top:78%;transform:translateX(-50%);
+  font:inherit;color:white;text-decoration:underline;text-underline-offset:4px;
+}
+.progress-orbit,.clock-rim .dial-needle,.clock-stack svg:not(.clock-rim) {opacity:0}
+[data-phase] .camera-wheel {visibility:hidden}
+[data-phase=progress] :is(.progress-orbit,.clock-rim .dial-needle),
+[data-phase=stack] .clock-stack svg:not(.clock-rim) {opacity:1}
+@media(prefers-reduced-motion:reduce) {
+  .camera-wheel {display:none}
+}
+.clock-numbers {--rise:-66%}
+.clock-indices {--rise:-31%}
+.clock-minutes {--rise:13%}
+.clock-rim {--rise:55%}
+@media(prefers-reduced-motion:no-preference) {
+  .opening-readout:not([data-phase]) .camera-wheel {animation:mount-wheel 1.85s both}
+  .opening-readout:not([data-phase]) .dial-modes {animation:detents 1.85s cubic-bezier(.54,.02,.17,1.32) both}
+  .orbit-line {animation:join-ticks .62s 1.23s cubic-bezier(.42,0,.18,1) both}
+  .camera-wheel .dial-ticks path {animation:flatten-ticks .48s 1.22s ease-in-out both}
+  .progress-orbit,.clock-rim .dial-needle {transition:opacity .18s}
+  [data-phase=stack] .clock-stack svg:not(.clock-rim) {transition:opacity .36s ease-in}
+  .clock-stack svg {transform-origin:50% 50%;transform-box:view-box}
+  @keyframes join-ticks {
+    0% {stroke-dasharray:50 50;opacity:0}
+    40% {stroke-dasharray:50 50;opacity:.94}
+    100% {stroke-dasharray:100 0;opacity:.48}
+  }
+  @keyframes flatten-ticks {
+    to {d:path("M0 -189v1");stroke-width:14}
+  }
+  .dial-needle,.load-percent div {transition:transform .085s linear}
+  .dial-fill {transition:stroke-dashoffset .085s linear}
+  [data-phase=stack] .clock-stack svg {animation:separate-rings 2.24s cubic-bezier(.23,1,.32,1) both}
+  [data-phase=stack] .clock-stack {animation:stack-reveal 2.24s ease both}
+  @keyframes mount-wheel {
+    0% {opacity:0;transform:scale(.38)}
+    18% {opacity:1;transform:scale(1.045)}
+    28%,77% {transform:scale(1);opacity:1}
+    100% {transform:scale(1);opacity:0}
+  }
+  @keyframes detents {
+    0% {transform:rotate(0)}
+    24% {transform:rotate(-29deg)}
+    42% {transform:rotate(-50deg)}
+    58% {transform:rotate(-71deg)}
+    75%,86% {transform:rotate(-92deg)}
+    100% {transform:rotate(-116deg)}
+  }
+
+  @keyframes separate-rings {
+    0%,6% {transform:translateY(0) rotateX(0) rotate(-90deg);animation-timing-function:cubic-bezier(.34,0,.24,1)}
+    50% {transform:translateY(var(--rise)) rotateX(55deg) rotate(0);animation-timing-function:cubic-bezier(.62,0,.82,.26)}
+    100% {transform:translateY(0) rotateX(0deg) rotate(90deg)}
+  }
+  @keyframes stack-reveal {
+    0%,89% {opacity:1;scale:1}
+    100% {opacity:0;scale:.78}
+  }
+}
+.exhibition[data-loading=true] .folio-nav {visibility:hidden;opacity:0;pointer-events:none}
 /* Retain the stepped outline when WebGL 2 is unavailable. */
 .exhibition:not([data-webgl])[data-loading=false] .cover-reel {background:linear-gradient(#01082644,#01082699),url("./media/alien-lake.png") center/cover}
 .reel-projection {
@@ -204,7 +300,7 @@ html:has(.portfolio-stage[data-expanded=false]) :is(body,#root) {background:#070
 .frame-count i {height:1px;width:clamp(28px,3.35vw,86px);background:#fff5}
 .frame-count b {height:1px;background:white;display:block;transform-origin:left;transition:transform .68s var(--ease-out)}
 @media(prefers-reduced-motion:no-preference) {
-  .opening-readout {transition:visibility .36s,opacity .35s}
+  .opening-readout[aria-hidden=true] {transition:visibility .36s,opacity .35s}
   .exhibition .folio-nav {transition:opacity .57s .31s}
   .cover-reel,.exhibit-stage {
     transition:opacity .63s cubic-bezier(.4,0,.25,1),translate 1.04s var(--ease-out),scale .91s var(--ease-out),visibility .72s;
