@@ -298,7 +298,9 @@ export function createRenderer(canvas: HTMLCanvasElement, wake: () => void) {
         const wide=asset.ratio>aspectOfPrint;
         const magnification=macro ? (wide ? .585 : .57) : 1;
         panel.pair("crop",magnification*Math.min(1,aspectOfPrint/asset.ratio),magnification*Math.min(1,asset.ratio/aspectOfPrint));
-        panel.pair("focal",macro ? (wide ? .16 : .33) : .5,macro ? (wide ? .65 : .19) : .5);
+        // The facade screen sits slightly above the midpoint of the portrait film.
+        const focalY=item.slug==="naked-eye-3d-display-design" ? Math.max(.47, .5*Math.min(1,asset.ratio/aspectOfPrint)) : .5;
+        panel.pair("focal",macro ? (wide ? .16 : .33) : .5,macro ? (wide ? .65 : .19) : focalY);
         panel.pair("cursor",glass.cursorX,glass.cursorY);
         panel.set("hover",focus);
         panel.set("side",glass.side);
