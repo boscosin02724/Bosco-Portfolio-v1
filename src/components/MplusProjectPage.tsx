@@ -61,12 +61,26 @@ export function MplusProjectPage() {
           </div>
         </section>
 
+        <section className="case-section mplus-film">
+          <div className="case-section-heading">
+            <p className="case-eyebrow">On the night</p>
+            <h2>From the cocktail reception to the dinner table.</h2>
+          </div>
+          <video
+            aria-label="M+ Gala highlights showing the reception screens, dinner hall and printed menu"
+            src="/projects/mplus/gala-details.mp4"
+            poster="/projects/mplus/gala-details.jpg"
+            width="1920" height="1080"
+            muted loop playsInline controls preload="metadata"
+            autoPlay={!window.matchMedia("(prefers-reduced-motion: reduce)").matches}
+          />
+        </section>
+
         <section className="case-section case-contribution">
           <div>
             <p className="case-eyebrow">My Contribution</p>
             <h2>
-              I developed the event concept, spatial journey and presentation visuals, translating the M+ Gala tender into a clear
-              premium guest experience.
+              I developed the spatial concept and presentation visuals for the tender, planned the guest journey and helped design the printed dinner menu.
             </h2>
           </div>
           <div className="contribution-grid">

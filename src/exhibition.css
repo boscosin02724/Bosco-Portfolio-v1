@@ -544,7 +544,7 @@ body:has(dialog.panel-projects[open]) .exhibition .folio-nav {visibility:hidden}
   content:"";position:absolute;inset:0 0 -8px;pointer-events:none;z-index:-1;
   background:linear-gradient(#02040bf5,#02040bbd 60%,transparent);opacity:var(--sky-light,1);
 }
-.panel-projects .folio-menu {position:absolute;right:var(--inset);text-align:right;background:#060914f5;padding:14px}
+.panel-projects .folio-nav .folio-menu {color:#fff;position:absolute;right:var(--inset);text-align:right;background:#060914f5;padding:14px}
 .panel-projects {--ice:#bedaff}
 .panel-projects .panel-inner {padding-top:calc(84px + env(safe-area-inset-top))}
 .panel-projects header {margin:0;padding:clamp(10px,2.8svh,38px) 0 clamp(8px,2svh,28px)}
